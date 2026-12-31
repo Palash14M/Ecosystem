@@ -1,0 +1,6 @@
+# Ecosystem
+Connected edition by Palash Goswami, based on TwinDesk 3.6.6. The original contributors, GPL notices and third-party licenses are retained. Main changes include app labels, artwork, localization, About pages, developer credit and Windows package metadata. Use the included local builds for testing. The upstream build, release and store instructions in the original README describe the original distribution only. Do not use upstream updates to update this edition.
+
+This edition uses the supplied connection stack, including standard pairing and consent. It does not include the old NectarLink service. Phone and TV use the upstream Android package IDs, not the offline edition ID. Apps signed with another key cannot be updated in place. Preserve any existing app data.
+
+Windows x64 is an unpacked portable test distribution. Extract the complete ZIP before starting Ecosystem.exe. The normal build does not include the separate Full KVM service, registered Windows call-audio package, or first-level Explorer extension. Some features need optional OS drivers and permissions. No driver, service, or system integration was installed. Android and TV are debug builds. Other clients require their own platform build and verification.

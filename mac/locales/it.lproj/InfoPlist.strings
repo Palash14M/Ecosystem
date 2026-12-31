@@ -1,0 +1,10 @@
+/* TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE. macOS owns the surrounding permission dialog. */
+"NSLocalNetworkUsageDescription" = "Ecosystem cerca il tuo PC nella rete locale e si connette a esso.";
+"NSMicrophoneUsageDescription" = "Ecosystem trasmette l'audio tra il tuo Mac e il PC.";
+"NSAudioCaptureUsageDescription" = "Ecosystem trasmette l'audio del tuo Mac al PC.";
+"NSCameraUsageDescription" = "Ecosystem mostra la fotocamera di questo Mac sull'altro computer, quando la condividi lì.";
+"NSAppleEventsUsageDescription" = "Ecosystem chiede al Finder quale cartella è in primo piano, per copiarvi e incollarvi i file.";
+"NSBluetoothAlwaysUsageDescription" = "Ecosystem si connette al telefono e ai computer tramite Bluetooth quando non sono nella tua rete.";
+"NSLocationUsageDescription" = "macOS mostra le reti Wi-Fi solo alle app con accesso alla posizione. Ecosystem si unisce alla rete Wi-Fi del telefono o del PC per inviare file quando non sono nella tua rete.";
+"NSLocationWhenInUseUsageDescription" = "macOS mostra le reti Wi-Fi solo alle app con accesso alla posizione. Ecosystem si unisce alla rete Wi-Fi del telefono o del PC per inviare file quando non sono nella tua rete.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "macOS mostra le reti Wi-Fi solo alle app con accesso alla posizione. Ecosystem si unisce alla rete Wi-Fi del telefono o del PC per inviare file quando non sono nella tua rete.";

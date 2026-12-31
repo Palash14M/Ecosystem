@@ -1,0 +1,10 @@
+/* TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE. macOS owns the surrounding permission dialog. */
+"NSLocalNetworkUsageDescription" = "Ecosystem מאתר את המחשב שלך ברשת המקומית ומתחבר אליו.";
+"NSMicrophoneUsageDescription" = "Ecosystem משדר שמע בין ה-Mac למחשב האחר שלך.";
+"NSAudioCaptureUsageDescription" = "Ecosystem משדר את השמע של ה-Mac אל המחשב האחר שלך.";
+"NSCameraUsageDescription" = "Ecosystem מציג את המצלמה של ה-Mac הזה במחשב האחר שלך כשאתה משתף אותה שם.";
+"NSAppleEventsUsageDescription" = "Ecosystem בודק מול Finder איזו תיקייה פתוחה בחזית כדי להעתיק ולהדביק לשם קבצים.";
+"NSBluetoothAlwaysUsageDescription" = "Ecosystem מתחבר ב-Bluetooth לטלפון ולמחשבים שלך כשהם אינם באותה רשת.";
+"NSLocationUsageDescription" = "macOS מציג רשתות Wi-Fi רק לאפליקציות עם הרשאת מיקום. Ecosystem מתחבר ל-Wi-Fi של הטלפון או המחשב שלך כדי לשלוח קבצים כשהם אינם ברשת שלך.";
+"NSLocationWhenInUseUsageDescription" = "macOS מציג רשתות Wi-Fi רק לאפליקציות עם הרשאת מיקום. Ecosystem מתחבר ל-Wi-Fi של הטלפון או המחשב שלך כדי לשלוח קבצים כשהם אינם ברשת שלך.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "macOS מציג רשתות Wi-Fi רק לאפליקציות עם הרשאת מיקום. Ecosystem מתחבר ל-Wi-Fi של הטלפון או המחשב שלך כדי לשלוח קבצים כשהם אינם ברשת שלך.";
