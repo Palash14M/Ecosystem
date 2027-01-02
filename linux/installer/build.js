@@ -16,7 +16,11 @@ const LIN = path.join(__dirname, '..');
 const ROOT = path.join(LIN, '..');
 const STAGE = path.join(LIN, 'dist', 'stage');
 const pkg = require(path.join(LIN, 'package.json'));
-const electronVersion = require(path.join(LIN, 'node_modules', 'electron', 'package.json')).version;
+// `release`: TwinDesk 4's files: the native window and engine (build-programs.sh made them) in place of Electron and Node.js, as the
+// same package, so it goes over the one that's installed. The AppImage takes GTK and WebKitGTK 4.1 from the system.
+const RELEASE = process.argv.includes('release');
+const VERSION = process.env.TWINDESK_VERSION || pkg.version;
+const electronVersion = RELEASE ? '44.0.0' : require(path.join(LIN, 'node_modules', 'electron', 'package.json')).version;
 // This machine's architecture (x64, or arm64 on a Raspberry Pi and other ARM computers, #384 by Spifey).
 // Every helper is compiled here, so it comes out the same architecture; only adb isn't (Google ships no
 // Linux ARM build): ARM packages use the system's adb (recommended), which linux/adb.js finds on PATH.
@@ -56,9 +60,40 @@ function copyDeps(names, seen = new Set()) {
   }
 }
 
+const RELEASE_DEPENDS = ['libgtk-3-0 | libgtk-3-0t64', 'libwebkit2gtk-4.1-0', 'libayatana-appindicator3-1', 'libsecret-1-0', 'libxss1', 'libxtst6', 'libxi6', 'libxrandr2', 'libxfixes3',
+  'libxdamage1', 'libxcomposite1', 'libxext6', 'libxcb-xfixes0', 'libsdl2-2.0-0', 'libpangocairo-1.0-0', 'libpipewire-0.3-0 | libpipewire-0.3-0t64', 'libwayland-client0', 'libopus0', 'libpulse0',
+  'libva2', 'libva-drm2', 'libva-x11-2', 'libdrm2', 'libssl3 | libssl3t64', 'libpng16-16 | libpng16-16t64', 'libsqlite3-0', 'libcurl4 | libcurl4t64', 'xdg-utils',
+  'openssl', 'dbus', 'pulseaudio-utils | pipewire-pulse', 'policykit-1 | pkexec', 'libglib2.0-0 | libglib2.0-0t64'];
+
+// The folder electron-builder would have made, with our own programs: twindesk, its engine beside it, and resources/app.
+function unpacked() {
+  const out = path.join(LIN, 'dist', 'release-unpacked'), app = path.join(out, 'resources', 'app'), native = path.join(ROOT, 'core');
+  fs.rmSync(out, { recursive: true, force: true });
+  fs.mkdirSync(path.dirname(app), { recursive: true });
+  fs.renameSync(STAGE, app);
+  for (const f of ['package.json', 'linux/package.json']) {
+    const m = JSON.parse(fs.readFileSync(path.join(app, f), 'utf8'));
+    fs.writeFileSync(path.join(app, f), JSON.stringify({ ...m, version: VERSION }, null, 2));
+  }
+  const unused = require('../../tools/leave-unused').leave(app); // the engine runs none of them
+  console.log(`${unused.gone.length} scripts of Node's left out, ${unused.left} stay`);
+  fs.writeFileSync(path.join(app, 'release'), VERSION); // the app's own name, ports and settings (core/engine/app.cpp)
+  copy(path.join(native, 'shell', 'page'), path.join(app, 'core', 'shell', 'page'));
+  copy(path.join(native, 'engine', 'page-state.json'), path.join(app, 'core', 'engine', 'page-state.json'));
+  for (const f of ['tdscreen', 'tdsound']) copy(path.join(native, 'screen', 'out', f), path.join(app, 'core', 'screen', 'out', f));
+  copy(path.join(native, 'shell', 'out', 'twindesk-shell'), path.join(out, 'twindesk'));
+  copy(path.join(native, 'shell', 'out', 'twindesk-shell-pages'), path.join(out, 'twindesk-pages')); // its windows, while one is open
+  copy(path.join(native, 'engine', 'out', 'twindesk-engine'), path.join(out, 'twindesk-engine'));
+  if (FULL_KVM) {
+    for (const f of ['twindesk-fullkvmd', 'twindesk-machine']) copy(path.join(native, 'engine', 'out', f), path.join(app, 'linux', 'fullkvm', 'bin', f));
+    copy(path.join(native, 'engine', 'fullkvm-install.sh'), path.join(app, 'linux', 'fullkvm', 'bin', 'fullkvm-install.sh'));
+  }
+  return out;
+}
+
 async function main() {
   // CI builds the helpers on an old glibc first (build-linux.yml, issue #149) and sets this: keep those.
-  if (process.env.TWINDESK_HELPERS_PREBUILT) {
+  if (process.env.TWINDESK_HELPERS_PREBUILT || RELEASE) {
     console.log('Using the helpers already in linux-helper/bin');
   } else {
     console.log('Building the helper…');
@@ -77,7 +112,7 @@ async function main() {
   // Every shared module (a list missed new ones: the app then failed on its first require), and the
   // pages' styles and the call window (phonehub.css, callpop.html).
   for (const name of fs.readdirSync(path.join(ROOT, 'shared'))) {
-    if (name === 'lang' || name === 'gi' || name === 'web' || name === 'airplay' || /\.webp$/.test(name) || (FULL_KVM && name === 'fullkvm') || /\.(js|css|html)$/.test(name)) copy(path.join(ROOT, 'shared', name), path.join(STAGE, 'shared', name));
+    if (name === 'ui' || name === 'lang' || name === 'gi' || name === 'web' || name === 'airplay' || /\.webp$/.test(name) || (FULL_KVM && name === 'fullkvm') || /\.(js|css|html)$/.test(name)) copy(path.join(ROOT, 'shared', name), path.join(STAGE, 'shared', name));
   }
   // TwinDesk Web (shared/web/webwire.js): its server pieces, the page a browser loads (web/), and the
   // phone app's viewer and remote it reuses (android-web/).
@@ -106,7 +141,7 @@ async function main() {
   if (!fs.existsSync(path.join(LIN, 'vendor', 'scrcpy-server'))) {
     copy(path.join(ROOT, 'mac', 'vendor', 'scrcpy-server'), path.join(STAGE, 'linux', 'vendor', 'scrcpy-server'));
   }
-  // Mirroring › Skip adbd: the relay on the phone beside it (native/adb-relay).
+  // Mirroring › Skip adbd: the relay on the phone beside it (core/adb-relay).
   copy(path.join(ROOT, 'mac', 'vendor', 'twindesk-callsound.jar'), path.join(STAGE, 'linux', 'vendor', 'twindesk-callsound.jar')); // a call's sound (shared/callsound.js)
   if (!fs.existsSync(path.join(LIN, 'vendor', 'twindesk-relay.jar'))) {
     copy(path.join(ROOT, 'mac', 'vendor', 'twindesk-relay.jar'), path.join(STAGE, 'linux', 'vendor', 'twindesk-relay.jar'));
@@ -136,19 +171,22 @@ async function main() {
   }, null, 2));
 
   for (const p of ['linux/app.html', 'linux/mesh/app.html']) require('../../tools/join-scripts').join(STAGE, p); // a window reads a few files, not a hundred
-  const packed = await require('../../tools/make-apppack').make(STAGE);
-  console.log(`app.pack: ${packed.count} modules`); // a start reads one file, not hundreds (shared/apppack.js)
+  const release = RELEASE && unpacked();
+  const packed = release ? { count: 0 } : await require('../../tools/make-apppack').make(STAGE);
+  if (!release) console.log(`app.pack: ${packed.count} modules`); // a start reads one file, not hundreds (shared/apppack.js)
 
   console.log('Packaging…');
   await builder.build({
     targets: builder.Platform.LINUX.createTarget(['AppImage', 'deb'], builder.Arch[ARCH]),
     projectDir: LIN,
+    ...(release ? { prepackaged: release } : {}),
     config: {
       appId: 'org.macshare.linux',
-      productName: 'Ecosystem',
+      productName: 'TwinDesk',
       copyright: 'Copyright (C) 2026 inukaasith',
       electronVersion,
-      directories: { app: STAGE, output: path.join(LIN, 'dist') },
+      ...(release ? { extraMetadata: { version: VERSION } } : {}),
+      directories: { app: release ? path.join(release, 'resources', 'app') : STAGE, output: path.join(LIN, 'dist') },
       asar: false,
       npmRebuild: false,
       linux: {
@@ -172,7 +210,7 @@ async function main() {
         // recommended, not needed. wl-clipboard serves the clipboard on Wayland compositors (GNOME
         // has its own path): also recommended, not needed. Compositor-specific portals and the SMB
         // server are suggested so apt doesn't pull a daemon or wrong portal onto every desktop.
-        depends: ['libgtk-3-0 | libgtk-3-0t64', 'libnotify4', 'libnss3', 'libxss1', 'libxtst6', 'xdg-utils',
+        depends: RELEASE ? RELEASE_DEPENDS : ['libgtk-3-0 | libgtk-3-0t64', 'libnotify4', 'libnss3', 'libxss1', 'libxtst6', 'xdg-utils',
           'libatspi2.0-0 | libatspi2.0-0t64', 'libuuid1', 'libsecret-1-0', 'libxi6', 'libxrandr2', 'libxfixes3',
           'openssl', 'dbus', 'pulseaudio-utils | pipewire-pulse', 'policykit-1 | pkexec', 'libglib2.0-0 | libglib2.0-0t64'],
         recommends: ['bluez', 'network-manager', 'wl-clipboard', ...(FULL_KVM ? ['python3-gi', 'gstreamer1.0-pipewire', 'gstreamer1.0-plugins-base'] : []), ...(ARCH === 'x64' ? [] : ['adb'])],
@@ -183,7 +221,21 @@ async function main() {
       },
     },
   });
+  if (RELEASE && ARCH === 'arm64') await ownRuntime(path.join(LIN, 'dist', `${FULL_KVM ? 'TwinDesk-FullKVM-' : 'TwinDesk-'}${VERSION}-arm64.AppImage`));
   console.log('Done: ' + path.join(LIN, 'dist'));
+}
+
+// electron-builder's ARM AppImage starts only where zlib's development files are (it asks for `libz.so`): AppImage's own runtime, which
+// needs nothing of the system, goes in its place.
+async function ownRuntime(file) {
+  const url = 'https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-aarch64';
+  const r = await fetch(url);
+  const head = Buffer.from(await r.arrayBuffer());
+  if (require('crypto').createHash('sha256').update(head).digest('hex') !== '00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444') throw new Error('Not the AppImage runtime: ' + url);
+  const all = fs.readFileSync(file);
+  const at = Number(all.readBigUInt64LE(0x28)) + all.readUInt16LE(0x3a) * all.readUInt16LE(0x3c); // where the ELF program ends, its files begin
+  if (all.toString('latin1', at, at + 4) !== 'hsqs') throw new Error('No files after the runtime of ' + file);
+  fs.writeFileSync(file, Buffer.concat([head, all.subarray(at)]));
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });

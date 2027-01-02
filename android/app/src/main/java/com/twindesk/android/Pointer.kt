@@ -71,7 +71,7 @@ class Pointer(core: Core) : Feature(core) {
             ).apply {
                 gravity = Gravity.TOP or Gravity.START
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-                title = "TwinDesk pointer"
+                title = "Ecosystem pointer"
             }
             val m = want.getSystemService(Context.WINDOW_SERVICE) as WindowManager
             runCatching { m.addView(nv, p) }.onFailure { return }

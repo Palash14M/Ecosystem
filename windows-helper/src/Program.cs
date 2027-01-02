@@ -48,9 +48,10 @@ namespace MacShare
             // Per-monitor v2: every coordinate is in physical pixels.
             try { if (!Native.SetProcessDpiAwarenessContext(new IntPtr(-4))) Native.SetProcessDPIAware(); }
             catch (Exception) { Native.SetProcessDPIAware(); }
-            if (args.Length == 2 && args[0] == "--cursor-guard") return CursorGuard(args[1]);
+            if (args.Length == 2 && args[0] == "--cursor-guard") { LeaveConsole(); return CursorGuard(args[1]); }
             Console.InputEncoding = new UTF8Encoding(false);
             Console.OutputEncoding = new UTF8Encoding(false);
+            LeaveConsole();
             if (args.Length == 1 && args[0] == "--recover-cursor")
             {
                 HideCursor.Recover();
@@ -126,6 +127,7 @@ namespace MacShare
             if (agent) ready["desktop"] = Agent.Desktop;
 #endif
             Emit(ready);
+            try { Thread.CurrentThread.Priority = ThreadPriority.Highest; } catch (Exception) { } // the mouse hook and everything injected are this thread's: before other programs on a busy computer
             Application.Run(new ApplicationContext());
             return 0;
         }
@@ -137,17 +139,82 @@ namespace MacShare
         // Started with ShellExecute: it
         // inherits none of our handles (the app's pipes see us close at once) and, as Node's job allows
         // silent breakaway, it is outside that job and lives on when the job is killed.
+        // On a thread of its own: for a file marked as downloaded (a zip that was unpacked, not installed)
+        // Windows asks first, and ShellExecute waits for the answer. The helper goes on without the guard then.
         static void StartCursorGuard()
+        {
+            Thread t = new Thread(LaunchCursorGuard);
+            t.IsBackground = true;
+            t.SetApartmentState(ApartmentState.STA);
+            t.Start();
+        }
+
+        static void LaunchCursorGuard()
+        {
+            string pid = Process.GetCurrentProcess().Id.ToString();
+            // The small program that only does this (guard\guard.cpp); this one where it isn't there or can't run.
+            string small = Path.Combine(Path.GetDirectoryName(Application.ExecutablePath), "twindesk-cursor.exe");
+            if (File.Exists(small) && (LaunchPlain(small, pid) || Launch(small, pid))) return;
+            Launch(Application.ExecutablePath, "--cursor-guard " + pid); // without a ready guard HideCursor leaves the pointer visible
+        }
+
+        // Without ShellExecute, which leaves 2 MB of Windows' shell in here for good. It inherits no handles either, and is out of
+        // the app's job when that lets it: the guard has to outlive an app that is killed.
+        static bool LaunchPlain(string file, string args)
+        {
+            foreach (uint apart in new uint[] { 0x01000000 /* CREATE_BREAKAWAY_FROM_JOB */, 0 })
+            {
+                STARTUPINFO si = new STARTUPINFO();
+                si.cb = Marshal.SizeOf(typeof(STARTUPINFO));
+                PROCESS_INFORMATION pi;
+                if (!CreateProcessW(file, new StringBuilder("\"" + file + "\" " + args), IntPtr.Zero, IntPtr.Zero, false, apart, IntPtr.Zero, null, ref si, out pi)) continue;
+                CloseHandle(pi.thread);
+                CloseHandle(pi.process);
+                return true;
+            }
+            return false;
+        }
+        [StructLayout(LayoutKind.Sequential)]
+        struct STARTUPINFO { public int cb; public IntPtr a, b, c; public int x, y, w, h, cw, ch, fill, flags; public short show, n; public IntPtr d, e, f, g; }
+        [StructLayout(LayoutKind.Sequential)]
+        struct PROCESS_INFORMATION { public IntPtr process, thread; public int pid, tid; }
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern bool CreateProcessW(string file, StringBuilder line, IntPtr a, IntPtr b, bool inherit, uint flags, IntPtr env, string dir, ref STARTUPINFO si, out PROCESS_INFORMATION pi);
+        [DllImport("kernel32.dll")]
+        static extern bool CloseHandle(IntPtr h);
+
+        static bool Launch(string file, string args)
         {
             try
             {
-                ProcessStartInfo si = new ProcessStartInfo(Application.ExecutablePath, "--cursor-guard " + Process.GetCurrentProcess().Id);
+                ProcessStartInfo si = new ProcessStartInfo(file, args);
                 si.UseShellExecute = true;
+                si.ErrorDialog = false;
                 si.WindowStyle = ProcessWindowStyle.Hidden;
-                Process.Start(si);
+                using (Process.Start(si)) { }
+                return true;
             }
-            catch (Exception) { /* HideCursor will leave the pointer visible without a ready guard */ }
+            catch (Exception) { return false; }
         }
+
+        // The console nobody sees costs a program of its own (conhost, 6 MB). One that's ours alone goes; a terminal we were
+        // started in stays. In and out are pipes, opened first with the encodings above (Console needs its console for those).
+        static void LeaveConsole()
+        {
+            try
+            {
+                GC.KeepAlive(Console.In); GC.KeepAlive(Console.Out); GC.KeepAlive(Console.Error);
+                if (Native.GetConsoleProcessList(new uint[2], 2) != 1) return;
+                // What goes to the console itself (TwinDesk 4 gives us no pipe for errors) has nowhere to go without it: a line
+                // written there would throw, in the middle of a crossing for one ("[cursor] hidden").
+                if (!Piped(-12 /* STD_ERROR_HANDLE */)) Console.SetError(TextWriter.Null);
+                if (!Piped(-11 /* STD_OUTPUT_HANDLE */)) Console.SetOut(TextWriter.Null);
+                Native.FreeConsole();
+            }
+            catch (Exception) { /* it stays */ }
+        }
+
+        static bool Piped(int which) { uint type = Native.GetFileType(Native.GetStdHandle(which)) & 0x7fff; return type == 1 /* FILE_TYPE_DISK */ || type == 3 /* FILE_TYPE_PIPE */; }
 
         static int CursorGuard(string pidText)
         {
@@ -443,6 +510,7 @@ namespace MacShare
                     case "sysWatch": // plugins' events, told by Windows (SysWatch.cs)
                         SysWatch.Set(Json.Str(c, "who", ""), Json.Bool(c, "on", false), Emit);
                         break;
+                    case "padEdges": PadEdges.Set(Json.Str(c, "edges", ""), Json.Num(c, "size", 0.06), c); break; // for plugins: a finger along the touchpad's edge (PadEdges.cs)
                     // The Deck (DeckSys.cs): sound devices, Bluetooth, brightness, windows, lock and sleep, apps
                     case "deckAudio": case "deckAudioDefault": case "deckVolume": case "deckBt": case "deckBtRadio": case "deckBtConnect":
                     case "deckBright": case "deckBrightSet": case "deckWinFront": case "deckMinWins": case "deckDesks": case "deckDeskMove": case "deckDragWatch": case "deckWinFrame": case "deckWinOp": case "deckSys":

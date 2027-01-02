@@ -1,9 +1,8 @@
 {
   "name": "macshare-linux",
-  "productName": "Ecosystem",
-  "author": "Palash Goswami",
-  "version": "3.6.6",
-  "description": "Ecosystem for Linux: share mouse, keyboard, clipboard, files, sound and screens with a Mac, a PC or another Linux computer.",
+  "productName": "TwinDesk",
+  "version": "4.0.0",
+  "description": "TwinDesk for Linux: share mouse, keyboard, clipboard, files, sound and screens with a Mac, a PC or another Linux computer.",
   "license": "GPL-3.0",
   "private": true,
   "main": "main.js",

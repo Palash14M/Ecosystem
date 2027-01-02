@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Activity (as on the computers, shared/ui-timeline.js): what was copied both ways, the computer's
+// Activity (as on the computers, shared/ui/ui-timeline.js): what was copied both ways, the computer's
 // notifications shown here, and files sent and received, newest first, with a filter. Built only from
 // what TwinDesk already keeps (History.kt, Files.recent): nothing more is recorded for it, and with the
 // module off (General › Modules) the page isn't there. On a phone a copied item is copied again with a tap; on a
@@ -152,7 +152,7 @@ private fun ActDetail(core: Core, e: Act, modifier: Modifier) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             HeroButton(tr("Copy"), copyIco, true, Modifier.fillMaxWidth()) {
                 if (e.kind == "clip") core.clip.copyAgain(Clip.Item(e.dir, e.text))
-                else ctx.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("TwinDesk", body))
+                else ctx.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("Ecosystem", body))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 HeroButton(tr("Share"), null, false, Modifier.weight(1f)) {

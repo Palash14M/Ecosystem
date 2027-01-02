@@ -1,7 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // Search (⌘K, and the search button): the settings, shortcuts and features, found by what they do
 // — "share pc audio to phone", "phone audio on pc", "send a file", "dark mode". One list for every
-// app: the computers read it here (shared/ui-search.js); the phones get it generated
+// app: the computers read it here (shared/ui/ui-search.js); the phones get it generated
 // (android/tools/gen-search.js → SearchIndex.kt, ios/tools/gen-search.js → SearchIndex.swift), and
 // each has the same matcher (match() here, Search.kt, SearchView.swift).
 //
@@ -41,7 +41,7 @@ const PAGES = {
   audio: { desk: 'audio', android: 'Sound', ios: 'audio' },
   camera: { desk: 'camera', android: 'Camera', ios: 'camera' },
   nowplaying: { android: 'Media', ios: 'media' },
-  terminal: { desk: 'terminal' },
+  terminal: { desk: 'terminal', android: 'Terminal', ios: 'terminal' },
   multi: { desk: 'multi' },
   fullkvm: { win: 'fullkvm' }, // Windows and Linux (the Full KVM build)
   meshmgr: { desk: 'meshmgr' },
@@ -109,6 +109,7 @@ const ENTRIES = [
   { t: 'What’s playing on the computer', page: 'nowplaying', dir: 'c2p', k: 'media controls, play pause, music, spotify, volume, next track' },
   { t: 'Pick up where you left off', page: 'rezume', k: 'rezume, continue, handoff, resume, tabs, documents' },
   { t: 'A shell on the other computer', page: 'terminal', on: 'desk', k: 'terminal, ssh, command line, shell, console' },
+  { t: 'The computer’s terminal on the phone', page: 'terminal', on: 'android ios', dir: 'c2p', k: 'terminal, ssh, command line, shell, console, bash, powershell, termux, remote shell, run command' },
   { t: 'Several devices at once', page: 'multi', on: 'desk', k: 'multi device, mesh, three computers, many phones' },
   { t: 'TwinDesk Web for any browser', page: 'web', on: 'desk', k: 'iphone browser, ipad, web client, no app' },
   { t: 'AirPlay to this computer', page: 'airplay', k: 'airplay receiver, cast, smb, files app, iphone' },

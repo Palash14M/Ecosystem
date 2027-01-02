@@ -1,6 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // The window's look (General › Appearance), in the main process of each app: the style (Aether, the
-// default, saved as 'glass', or Simple; shared/ui-glass.css, ui-look.css), the theme (System, Light, Dark) and the accent colour.
+// default, saved as 'glass', or Simple; shared/ui/ui-glass.css, ui-look.css), the theme (System, Light, Dark) and the accent colour.
 // settings.ui.style, settings.ui.theme and settings.ui.accent (Aether and Simple); an empty accent
 // follows the system's accent colour (macOS and Windows; Linux has none to read: blue).
 // A local preference, never synchronized to another device.
@@ -21,24 +21,24 @@ const setSkins = (list) => { skins = list; };
 const skinOf = (v) => skins.find((s) => s.id === v) || null;
 const styles = () => [...STYLES, ...skins.map((s) => s.id)];
 
-const style = () => 'simple';
-const theme = () => 'dark';
-const accent = () => '#12ddf6';
+const style = (v) => (STYLES.includes(v) || (typeof v === 'string' && SKIN.test(v)) ? v : 'glass');
+const theme = (v) => (THEMES.includes(v) ? v : 'system');
+const accent = (v) => (typeof v === 'string' && HEX.test(v.toLowerCase()) ? v.toLowerCase() : '');
 
-const themeAccent = () => '';
+const themeAccent = (v) => (typeof v === 'string' && /^[a-z0-9][a-z0-9-]{0,19}$/.test(v) ? v : '');
 
 // settings.ui.backdrop: what is behind Aether, '' its gradient or 'solid' (plain dark or light surfaces with a touch of the
 // accent, as the Android app's).
-const backdrop = () => 'solid';
+const backdrop = (v) => (v === 'solid' ? 'solid' : '');
 // settings.ui.tray: the tray icon, '' in colour or 'plain' (white, or black on a light taskbar).
-const tray = () => '';
+const tray = (v) => (v === 'plain' ? 'plain' : '');
 
 // settings.ui.logo: TwinDesk's own icon, '' the one it comes with ('own'), 'glass' (3.6.5's Liquid Glass) or 'flat' (without a box, but in the Dock), 'first' (3.6.4's first) or 'classic', dark or light as the window is; or
 // 'glass-dark', 'classic-light'…: always that, on its box.
 const LOGOS = ['glass', 'flat', 'first', 'classic', ...['own', 'glass', 'flat', 'first', 'classic'].flatMap((l) => [l + '-dark', l + '-light'])];
 // settings.ui.brand: where TwinDesk's mark and name are, '' at the top of the sidebar (up in the title bar once it's scrolled) or 'bar' (always there).
-const brand = () => '';
-const logo = () => '';
+const brand = (v) => (v === 'bar' ? 'bar' : '');
+const logo = (v) => (LOGOS.includes(v) ? v : '');
 // The picture for the window, the taskbar or the Dock; '': the app's own.
 const logoFile = (assets, v) => {
   if (!logo(v)) return '';
@@ -59,7 +59,7 @@ function osAccent(systemPreferences) {
 function view(ui, systemPreferences) {
   const os = osAccent(systemPreferences);
   const a = accent(ui && ui.accent);
-  const skin = null;
+  const skin = skinOf(ui && ui.style);
   const s = style(ui && ui.style);
   return { style: skin || STYLES.includes(s) ? s : 'glass', skin, skins: skins.map(({ id, name, light, dark, colors, base }) => ({ id, name, light, dark, colors, base })), theme: theme(ui && ui.theme), accent: a, themeAccent: themeAccent(ui && ui.themeAccent), backdrop: backdrop(ui && ui.backdrop), brand: brand(ui && ui.brand), tray: tray(ui && ui.tray), logo: logo(ui && ui.logo), os: os || FALLBACK, color: a || os || FALLBACK, accents: ACCENTS };
 }
@@ -71,8 +71,7 @@ function applyTheme(nativeTheme, t) {
 }
 
 // The main window's own colour, seen until its page paints: the page's (ui-look.css --base, a theme's background, Simple's --content).
-function ground(ui) {
-  const dark = true;
+function ground(ui, dark) {
   const v = view(ui);
   if (v.skin && !v.skin.base) return (dark ? v.skin.dark : v.skin.light).background;
   return (v.skin ? v.skin.base : v.style) === 'simple' ? (dark ? '#1e1e1f' : '#f2f2f5') : dark ? '#151518' : '#f2f2f5';

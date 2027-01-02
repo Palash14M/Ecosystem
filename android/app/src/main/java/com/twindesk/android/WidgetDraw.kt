@@ -36,8 +36,13 @@ object WidgetDraw {
     // The palettes for the phone's light and dark (the same one twice when a theme is chosen in the app).
     class Colors(val light: Palette, val dark: Palette, val night: Boolean)
     fun colors(ctx: Context): Colors {
-        val dark = paletteOf()
-        return Colors(dark, dark, true)
+        Look.load(ctx)
+        val night = ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        return when (Look.theme) {
+            "light" -> paletteOf(ctx, false).let { Colors(it, it, false) }
+            "dark" -> paletteOf(ctx, true).let { Colors(it, it, true) }
+            else -> Colors(paletteOf(ctx, false), paletteOf(ctx, true), night)
+        }
     }
 
     // Changes when the drawing's colours do.

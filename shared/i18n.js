@@ -58,7 +58,7 @@
       t(key, vars) {
         const text = textAt(messages, key) || textAt(english, key) || key;
         // A single pass preserves literal dollars, markup and braces in names or paths.
-        return String(text).replace(/\{(\w+)\}/g, (match, name) => own(vars, name) ? String(vars[name]) : match);
+        return String(text).replace(/\b(?:TwinDesk|NectarLink)\b/gi, 'Ecosystem').replace(/\{(\w+)\}/g, (match, name) => own(vars, name) ? String(vars[name]) : match);
       },
     };
   }

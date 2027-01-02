@@ -7,7 +7,7 @@
 UI.tab({
   id: 'cursor',
   order: 20,
-  for: ['computer', 'android', 'tv'], // iOS takes no mouse or keyboard from an app (shared/ui-kinds.js)
+  for: ['computer', 'android', 'tv'], // iOS takes no mouse or keyboard from an app (shared/ui/ui-kinds.js)
   title: 'Mouse',
   color: 'linear-gradient(#ffb340, #ff9500)',
   desc: 'Move the pointer off the edge of the screen to go to the other computer.',
@@ -18,7 +18,7 @@ UI.tab({
   badge: (s) => (s.kvm.mouse && s.kvm.linked && !s.kvmState.paused ? 'on' : ''),
   build(body) {
     const { el, api } = UI;
-    const portals = typeof CursorPortalsUI !== "undefined" ? CursorPortalsUI.create() : null; // Cursor portals (shared/ui-cursor-portals.js)
+    const portals = typeof CursorPortalsUI !== "undefined" ? CursorPortalsUI.create() : null; // Cursor portals (shared/ui/ui-cursor-portals.js)
     const t = (...args) => I18n.t(...args);
     const set = (partial) => api.setKvm(partial);
 
@@ -56,6 +56,8 @@ UI.tab({
     bleInputRow.hidden = !(window.MeshIntro && window.MeshIntro.ask);
     const crossing = UI.crossingOptions(true); // hold a key to cross, the emergency return
     const resistance = UI.slider({ min: 0, max: 400, step: 10, format: (v) => (v ? v + ' px' : t('None')) }, (v) => set({ resistancePx: v }));
+    const flicks = UI.switch((v) => set({ stopFlicks: v }), { label: t('Stop quick flicks') }); // TwinDesk 4
+    const flicksRow = UI.row(t('Stop quick flicks'), t('A quick flick to the edge stops there. Keep pushing for a moment to cross'), [flicks]);
     const crossCooldown = UI.slider({ min: 0, max: 500, step: 10, format: (v) => (v ? v + ' ms' : t('None')) }, (v) => set({ crossCooldownMs: v }));
     const arrivalGuard = UI.slider({ min: 0, max: 500, step: 10, format: (v) => (v ? v + ' ms' : t('None')) }, (v) => set({ arrivalGuardMs: v }));
     // A phone as the peer: how the pointer and keys reach it (settings.phone.input, the phone's own toggle too).
@@ -77,6 +79,7 @@ UI.tab({
       ] },
       { on: { get: (s) => s.kvm.driveOther, set: (v) => set({ driveOther: v }) }, label: t('Use {me}’s mouse and keyboard on {name}'), hint: t('Push the pointer past the edge'), rows: [
         UI.row(t('Edge resistance'), t('Push a little further to cross'), [resistance]),
+        flicksRow,
         UI.row(t('Crossing cooldown'), t('After you arrive, wait this long before crossing back out the same edge (0 = off)'), [crossCooldown]),
         UI.row(t('Arrival guard'), t('Ignore accidental flicks off the edge you just came through (0 = off)'), [arrivalGuard]),
         crossing.modRow,
@@ -92,7 +95,7 @@ UI.tab({
     // Hotkey (double-tap: cursor sharing on or off), here from the Keyboard page, in every edition.
     const hotkey = UI.select(Object.entries(UI.HOTKEYS).map(([value, label]) => ({ value, label })), (v) => UI.api.setKeys({ hotkey: v }));
     const hotkeyCard = UI.card(t('Hotkey'), [UI.row(t('Hotkey'), t('Double-tap to turn cursor sharing on or off'), [hotkey])]);
-    const jump = UI.jumpCard ? UI.jumpCard() : null; // Multi-device: Jump to a device (shared/ui-jump.js)
+    const jump = UI.jumpCard ? UI.jumpCard() : null; // Multi-device: Jump to a device (shared/ui/ui-jump.js)
     body.append(
       // Groups, as General's list; one shows only while it has something.
       UI.groupedSections([
@@ -150,6 +153,8 @@ UI.tab({
       shakeLevelRow.hidden = s.kvm.shakeHome === false;
       ble.set(s.kvm.ble !== false);
       resistance.set(s.kvm.resistancePx);
+      flicksRow.hidden = s.kvm.stopFlicks === undefined; // today's app doesn't have it
+      flicks.set(s.kvm.stopFlicks === true);
       crossCooldown.set(s.kvm.crossCooldownMs);
       arrivalGuard.set(s.kvm.arrivalGuardMs);
     }

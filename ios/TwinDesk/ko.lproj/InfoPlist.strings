@@ -1,4 +1,4 @@
-/* What iOS asks before Ecosystem uses something. */
+/* What iOS asks before TwinDesk uses something. */
 NSLocalNetworkUsageDescription = "TwinDesk가 이 네트워크에서 사용자의 컴퓨터를 찾아 연결합니다.";
 NSLocationWhenInUseUsageDescription = "TwinDesk는 앱이 화면에 없을 때 컴퓨터와의 연결을 유지하는 데만 대략적인 위치(GPS 사용 안 함)를 사용합니다. 위치는 저장하거나 전송하지 않습니다.";
 NSPhotoLibraryUsageDescription = "컴퓨터로 사진과 동영상을 보내고, 켜 둔 동안 컴퓨터의 사진 페이지에서 보고 저장할 수 있게 합니다.";

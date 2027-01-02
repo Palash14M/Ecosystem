@@ -12,18 +12,18 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Palash14M/Ecosystem/releases/download/v3.6.6-dark/Ecosystem.apk"><img src=".github/assets/buttons/get-android.png" width="210" alt="Download Ecosystem for Android"></a>
-  <a href="https://github.com/Palash14M/Ecosystem/releases/download/v3.6.6-dark/Ecosystem-Windows-x64.zip"><img src=".github/assets/buttons/get-windows.png" width="210" alt="Download Ecosystem for Windows"></a>
+  <a href="https://github.com/Palash14M/Ecosystem/releases/download/v4.0.0/Ecosystem-4.0.0-full.apk"><img src=".github/assets/buttons/get-android.png" width="210" alt="Download Ecosystem for Android"></a>
+  <a href="https://github.com/Palash14M/Ecosystem/releases/download/v4.0.0/Ecosystem-Setup-4.0.0.exe"><img src=".github/assets/buttons/get-windows.png" width="210" alt="Download Ecosystem for Windows"></a>
   <br>
   <a href="#get-started"><img src=".github/assets/buttons/get-guides.png" width="426" alt="Installation and pairing guide"></a>
 </p>
 
 <p align="center">
-  <sub>Personal test builds · Android 10+ · Windows x64 · <a href="https://github.com/Palash14M/Ecosystem/releases/tag/v3.6.6-dark">All downloads</a></sub>
+  <sub>Personal test builds · Android 10+ · Windows x64 · <a href="https://github.com/Palash14M/Ecosystem/releases/tag/v4.0.0">All downloads</a></sub>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Palash14M/Ecosystem/releases/download/v3.6.6-dark/Ecosystem.apk"><img src="Branding/download.svg" width="100%" alt="Scan to download Ecosystem.apk. This code downloads the app and does not pair a device."></a>
+  <a href="https://github.com/Palash14M/Ecosystem/releases/download/v4.0.0/Ecosystem-4.0.0-full.apk"><img src="Branding/download.svg" width="100%" alt="Scan to download Ecosystem-4.0.0-full.apk. This code downloads the app and does not pair a device."></a>
 </p>
 
 <p align="center">
@@ -37,7 +37,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 3.6.6" src="https://img.shields.io/badge/version-3.6.6-4b8bff">
+  <img alt="Version 4.0.0" src="https://img.shields.io/badge/version-4.0.0-4b8bff">
   <img alt="Android 10+" src="https://img.shields.io/badge/Android-10%2B-3ddc84">
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078d4">
   <img alt="License GPL 3.0" src="https://img.shields.io/badge/license-GPL--3.0-blue">
@@ -53,14 +53,14 @@ Ecosystem links your phone and computer. Copy a photo on your phone and paste it
 
 ### Android
 
-1. Scan the download code above with your phone camera or [download Ecosystem.apk](https://github.com/Palash14M/Ecosystem/releases/download/v3.6.6-dark/Ecosystem.apk) directly (32.65 MB).
+1. Scan the download code above with your phone camera or [download Ecosystem-4.0.0-full.apk](https://github.com/Palash14M/Ecosystem/releases/download/v4.0.0/Ecosystem-4.0.0-full.apk) directly (50.47 MB).
 2. Open the downloaded file on your phone. Review Android’s installation prompt. This build uses a development signing key.
 3. Open **Ecosystem → Connection**. USB debugging is optional for basic pairing.
 
 ### Windows
 
-1. [Download the Windows x64 ZIP](https://github.com/Palash14M/Ecosystem/releases/download/v3.6.6-dark/Ecosystem-Windows-x64.zip) (193.48 MB). The portable build is unsigned.
-2. Choose **Extract All** and open **Ecosystem.exe** inside the extracted folder. Keep the supporting files together.
+1. [Download the Windows x64 installer](https://github.com/Palash14M/Ecosystem/releases/download/v4.0.0/Ecosystem-Setup-4.0.0.exe). The installer is unsigned.
+2. Run the installer and open **Ecosystem**.
 3. Open **Connection** and put both devices on the same trusted Wi-Fi network.
 
 ### Pair your devices
@@ -104,4 +104,4 @@ The downloads above are for Android phones and Windows x64. Other clients are in
 
 ## Source and license
 
-Ecosystem is based on [TwinDesk 3.6.6](UPSTREAM.md). See the [edition notes](ECOSYSTEM.md), [GPL v3](LICENSE), [third-party notices](THIRD_PARTY_NOTICES) and [license texts](licenses). Upstream workflows are archived outside the active Actions folder.
+Ecosystem is based on [TwinDesk 4.0.0](UPSTREAM.md). See the [edition notes](ECOSYSTEM.md), [GPL v3](LICENSE), [third-party notices](THIRD_PARTY_NOTICES) and [license texts](licenses). Upstream workflows are archived outside the active Actions folder.

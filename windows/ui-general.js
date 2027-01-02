@@ -35,7 +35,7 @@ UI.tab({
     const proximityHint = t('If the last paired phone disconnects unexpectedly, you have 15 seconds to cancel.');
     const proximityRow = UI.row(proximityLabel, proximityHint, [proximitySw]);
     const hideSw = UI.switch((v) => api.setApp({ hideFromShares: v }), { label: t('Hide TwinDesk from screen shares') }); // shared/hideshare.js
-    const lockAway = UI.lockAwayRow ? UI.lockAwayRow() : null; // shared/ui-near.js
+    const lockAway = UI.lockAwayRow ? UI.lockAwayRow() : null; // shared/ui/ui-near.js
     const lockSw = UI.switch((v) => api.setApp({ lockTogether: v }), { label: t('Lock together') }); // #322, shared/locksync.js
     const fwPill = el('span', { class: 'pill' });
     const fwCheck = UI.button(t('Check again'), () => api.checkFirewall(), 'small');
@@ -101,6 +101,10 @@ UI.tab({
     // Network fallback (shared/netlink.js, off by default; one-to-one): a Wi-Fi link when the network drops.
     const fallbackSw = UI.switch((v) => api.setNet({ fallback: v }), { label: t('Network fallback') });
     const fallbackRow = UI.row(t('Network fallback'), '', [fallbackSw]);
+    // Direct Wi-Fi for big files (core/engine/fastlink.h, off by default): only where the engine says it can.
+    const fastSw = UI.switch((v) => api.setNet({ filesDirect: v }), { label: t('Direct Wi-Fi for big files') });
+    const fastRow = UI.row(t('Direct Wi-Fi for big files'), '', [fastSw]);
+    fastRow.hidden = true;
     const bleWifiSw = UI.switch((v) => api.setNet({ bleWifiOff: v }), { label: t('Turn off Bluetooth on Wi-Fi connections') });
     const steadySw = UI.switch((v) => api.setNet({ bleSteady: v }), { label: t('Bluetooth stability over battery') });
     const steadyRow = UI.row(t('Bluetooth stability over battery'), t('An iPhone’s lost Bluetooth link is looked for every few seconds, here and on the iPhone. Uses more of its battery.'), [steadySw]);
@@ -109,7 +113,7 @@ UI.tab({
     const btPill = el('span', { class: 'pill' });
     const btRow = UI.row(t('Bluetooth'), t('For a phone or computer that isn’t on this network'), [btPill, UI.button(t('Open'), () => api.openBluetoothSettings(), 'small')]);
     const locRow = UI.row(t('Location'), t('To join a phone’s or computer’s Wi-Fi Direct (Windows shows Wi-Fi networks only with it)'), [UI.button(t('Open'), () => api.netLocation(), 'small')]);
-    const media = UI.mediaControlsRow(); // a phone's media controls on the Phone page (shared/ui-nowplaying.js)
+    const media = UI.mediaControlsRow(); // a phone's media controls on the Phone page (shared/ui/ui-nowplaying.js)
     const deviceName = el('span', { class: 'value', attrs: { 'data-literal': '' } });
     const deviceRow = UI.row(t('Computer name'), t('How other computers see this one'), [deviceName]);
 
@@ -117,7 +121,13 @@ UI.tab({
     const wallSw = UI.switch((v) => api.setPhone({ wallpaper: v }), { label: t('Show the phone’s wallpaper') });
     const wallRow = UI.row(t('Show the phone’s wallpaper'), t('On its tile and Overview. TwinDesk on the phone reads it once wireless debugging is set up'), [wallSw]);
 
-    // Theme and accent colour (shared/look.js, shared/ui-look.js).
+    // Theme and accent colour (shared/look.js, shared/ui/ui-look.js).
+    const styleRow = UI.styleRow((v) => api.setLook({ style: v })); // Glass or Simple (shared/ui/ui-glass.css)
+    const themeRow = UI.themeRow((v) => api.setLook({ theme: v }));
+    const accentRow = UI.accentRow((v) => api.setLook(v));
+    const logoRow = UI.logoRow((v) => api.setLook({ logo: v }));
+    const brandRow = UI.brandRow((v) => api.setLook({ brand: v }));
+    const trayRow = UI.trayRow((v) => api.setLook({ tray: v }));
     // Its sections listed on the left, the one that is open beside them; Permissions first.
     // Advanced: how input travels (shared/inputlane.js). UDP (tdv2, the default): moves on their own
     // lane beside the session. TCP (tdv1): everything on the session. Read at startup, so Restart shows.
@@ -144,24 +154,24 @@ UI.tab({
     let notifyCmd = '';
     const notifyRow = UI.row(t('Task alerts'), '', [UI.button(t('Copy'), () => notifyCmd && api.copyText(notifyCmd), 'small')], { literalHint: true });
     notifyRow.hidden = true;
-    const ports = UI.portRows(); // TCP port, UDP port, Everything through one port (shared/ui-engines.js)
-    const engines = UI.enginesRows(); // Engines in use, while connected (shared/ui-engines.js)
-    const modules = UI.modulesCard ? UI.modulesCard() : { card: null, update() {} }; // General › Plugins & Modules (shared/ui-modules.js)
-    const portable = UI.portableCard ? UI.portableCard() : { card: null, update() {} }; // TwinDesk Portable (shared/ui-portable.js)
-    // Debug (shared/ui-debug.js, Multi-device): its page opens from here instead of the sidebar.
+    const ports = UI.portRows(); // TCP port, UDP port, Everything through one port (shared/ui/ui-engines.js)
+    const engines = UI.enginesRows(); // Engines in use, while connected (shared/ui/ui-engines.js)
+    const modules = UI.modulesCard ? UI.modulesCard() : { card: null, update() {} }; // General › Plugins & Modules (shared/ui/ui-modules.js)
+    const portable = UI.portableCard ? UI.portableCard() : { card: null, update() {} }; // TwinDesk Portable (shared/ui/ui-portable.js)
+    // Debug (shared/ui/ui-debug.js, Multi-device): its page opens from here instead of the sidebar.
     const debugBtn = UI.button(t('Open'), () => UI.go('debug'), 'small');
     const debugPill = el('span', { class: 'pill good', text: t('On') });
     debugPill.hidden = true;
     const debugCard = UI.card(t('Debug'), [UI.row(t('Debug'), t('Status, logs, screenshots and diagnostics of any device'), [debugPill, debugBtn])]);
     debugCard.hidden = true;
-    const autoRow = UI.autoPhoneRow ? UI.autoPhoneRow() : null; // Connect to a paired phone when it's nearby (shared/ui-home.js)
-    const sections = UI.sections([ // and what plugins add (shared/ui-plugins.js)
+    const autoRow = UI.autoPhoneRow ? UI.autoPhoneRow() : null; // Connect to a paired phone when it's nearby (shared/ui/ui-home.js)
+    const sections = UI.sections([ // and what plugins add (shared/ui/ui-plugins.js)
       ...(portable.card ? [portable.card] : []),
       UI.card(t('Permissions'), [fwRow, btRow, locRow]),
       UI.card(t('Startup'), [
         UI.row(t('Start with Windows'), t('TwinDesk waits in the tray'), [startup]),
         ...(autoRow ? [autoRow] : []),
-        ...(UI.startRow ? [UI.startRow()] : []), // Open TwinDesk to: Home or Connection (shared/ui-home.js)
+        ...(UI.startRow ? [UI.startRow()] : []), // Open TwinDesk to: Home or Connection (shared/ui/ui-home.js)
         recvRow,
         UI.row(t('Keep the display awake'), '', [awakeSeg.el]),
         UI.row(t('Lock together'), t('This computer locks when another connected computer locks, and the other way round. On each computer'), [lockSw]),
@@ -173,7 +183,7 @@ UI.tab({
       UI.card(t('Appearance'), [
         UI.arrangeRow ? UI.arrangeRow() : null,
         UI.row(t('Show a popup when switching'), t('When the mouse and keyboard move between devices'), [hudSw]),
-        ...(notices ? notices.rows : []), // New badges, Update reminders (shared/ui-new.js)
+        ...(notices ? notices.rows : []), // New badges, Update reminders (shared/ui/ui-new.js)
         wallRow,
         media.el,
       ]),
@@ -184,10 +194,10 @@ UI.tab({
         UI.row(t('Tour of TwinDesk'), t('How to install TwinDesk on your other device, connect it, and what each page does.'), [UI.button(t('Show the tour'), () => window.Tour && Tour.start(), 'small')]),
         UI.row(t('What’s new'), t('What came in this version.'), [UI.button(t('Show'), () => window.Tour && Tour.news(), 'small')]),
       ]),
-      UI.card(t('Network and Bluetooth'), [bleRow, blePcRow, bleWifiRow, steadyRow, fallbackRow, wakeRow, ...(UI.bluetoothGuideRow ? [UI.bluetoothGuideRow()] : [])]),
+      UI.card(t('Network and Bluetooth'), [bleRow, blePcRow, bleWifiRow, steadyRow, fallbackRow, fastRow, wakeRow, ...(UI.bluetoothGuideRow ? [UI.bluetoothGuideRow()] : [])]),
       UI.card(t('Right-click menu'), [menuAll, ...menuRows]),
       UI.card(t('Tailscale'), [tailRow, tailHere, tailHow]),
-      relayCard ? relayCard.el : null, // your own relay (shared/ui-relay.js)
+      relayCard ? relayCard.el : null, // your own relay (shared/ui/ui-relay.js)
       UI.card(t('This computer'), [deviceRow, helperRow, vddRow]),
       UI.card(t('Connections'), [pingRow, apiRow, notifyRow]),
       ...(modules.card ? [modules.card] : []),
@@ -218,6 +228,12 @@ UI.tab({
         else if (s.encoder.auto) encRow.setHint(t('Turned off by itself: the hardware encoder stopped sending. Restart to use the software encoder (OpenH264)'));
         else encRow.setHint(t('Shares the screen and app windows with the graphics card. Off: in software (OpenH264), for a picture that stalls or goes black. Applies after a restart'));
       }
+      styleRow.render(s.look);
+      themeRow.render(s.look && s.look.theme);
+      accentRow.render(s.look);
+      logoRow.render(s.look && s.look.logo);
+      brandRow.render(s.look && s.look.brand);
+      trayRow.render(s.look && s.look.tray);
       sections.spy();
       media.update(s);
       wallSw.set(!s.phone || !s.phone.settings || s.phone.settings.wallpaper !== false);
@@ -301,6 +317,12 @@ UI.tab({
       fallbackSw.set(n.fallback === true);
       fallbackRow.setHint(n.fallback === true ? t('When the Wi-Fi drops, the phone makes a Wi-Fi Direct link and this computer joins it, so screens, sound and files go on. Back on the usual Wi-Fi when the phone sees it again')
         : t('Off: when the Wi-Fi drops, the session goes on through Bluetooth only'));
+      fastRow.hidden = !n.fast;
+      fastSw.set(n.filesDirect === true);
+      fastRow.setHint(n.filesDirect !== true ? t('Off: files go through your router')
+        : n.fast && n.fast.state === 'up' ? t('On: files go straight to the phone now')
+        : n.fast && n.fast.error ? t('Not used for this connection: {error}', { error: n.fast.error })
+        : t('Over 200 MB, an Android phone joins this PC’s own Wi-Fi Direct network for the files only. Both stay on your Wi-Fi'));
       tailSw.set(n.tailscale !== false);
       tailRow.setHint(n.tailscale === false ? t('Off: only this network, Bluetooth and the cable') : t('When the other device isn’t on this network, TwinDesk tries its Tailscale address'));
       tailHere.setHint((n.tailnet || []).length ? n.tailnet.join(', ') : t('Not on Tailscale now'));

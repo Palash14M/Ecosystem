@@ -36,6 +36,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -164,6 +166,8 @@ private enum class Tab(val title: String, val icon: ImageVector, val colors: Lis
     Keyboard("Keyboard", Ico.keyboard, grad(0xFFD1D1D6, 0xFF8E8E93), "Input"),
     Remote("Remote", Ico.remote, grad(0xFFBF5AF2, 0xFF8944AB), "Input"),
     Apps("Apps", Ico.apps, grad(0xFF64D2FF, 0xFF5E5CE6), "Display"), // the computer's apps, each window in its own window (PcAppsPage.kt)
+    Terminal("Terminal", Ico.terminal, grad(0xFF5A5A62, 0xFF1F1F24), "Input"), // the computer's, only while it has one for phones (Term.kt)
+    Deck("Deck", Ico.deck, grad(0xFFBF5AF2, 0xFF5E5CE6), "Input"), // only while the computer offers it (Deck.kt)
     Plugins("Plugins", Ico.plugins, grad(0xFFA48BFF, 0xFF7C5CFF), "More"), // only while a plugin on the computer has a page for the phone (PluginPages.kt)
     Clipboard("Clipboard", Ico.clipboard, grad(0xFF64D2FF, 0xFF30B0C7), "Share"),
     Notifications("Notifications", Ico.bell, grad(0xFFFF6961, 0xFFFF3B30), "Share"),
@@ -205,7 +209,7 @@ private fun navKind(core: Core) = when { core.host != null -> "computer"; !core.
 // in the bar by default first when there is none yet.
 private fun arrangeStart(core: Core, kind: String, default: Boolean, own: Boolean): ArrangeStart {
     val caps = if (kind == "tv") setOf("tv", "trackpad") else core.peer.defaultCaps(kind)
-    val has = { t: Tab -> core.moduleOn(t.name.lowercase()) && (kind == "computer" || (if (kind == NavOrder.NONE) true else if (kind == navKind(core)) peerShown(core, t) else peerHas(t, core.peer.myCaps()) { it in caps })) }
+    val has = { t: Tab -> core.moduleOn(t.name.lowercase()) && (kind == "computer" || (if (kind == NavOrder.NONE) t != Tab.Deck && t != Tab.Terminal else if (kind == navKind(core)) peerShown(core, t) else peerHas(t, core.peer.myCaps()) { it in caps })) }
     val saved = if (default) null else NavOrder.load(core.store, kind)
     val first = defaultBar(kind).filter(has).take(4)
     val tabs = (if (saved != null) ordered(core, kind, own) else navs(core, first + (Tab.entries - first.toSet()), own)).filter { it.group != "bottom" && has(it.tab ?: Tab.Plugins) }
@@ -232,6 +236,8 @@ private fun defaultBar(kind: String) = if (kind == "computer" || kind == NavOrde
     else listOf(Tab.Overview, Tab.Connection, Tab.Remote, Tab.Screen, Tab.Files)
 // Home always; with a phone, only what it can do.
 private fun shown(core: Core, t: Tab) = core.moduleOn(t.name.lowercase()) && // General › Modules (Modules.kt)
+    (t != Tab.Deck || (core.host != null && core.deck.offered)) && // the computer has the Deck on
+    (t != Tab.Terminal || core.term.offered) &&
     (t != Tab.Plugins || core.pluginPages.pages.isNotEmpty()) &&
     (t != Tab.Apps || core.host?.os.let { it == null || it == "mac" || it == "win" || it == "linux" }) && // a computer's apps
     if (peerMode(core)) peerShown(core, t) else true
@@ -423,7 +429,8 @@ fun App(core: Core, resumed: Int) {
                 // Line icons; the open page's is a pill in the accent with its name.
                 // The bar floats off the edges, rounded (the tablet keeps the sidebar). Search is the
                 // round button at the right (Search.kt). Holding the bar opens Arrange.
-                PhoneBottomChrome(buildList {
+                // Typing in the terminal: its own keys are there instead.
+                if (more || tab != Tab.Terminal || WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0) PhoneBottomChrome(buildList {
                     for (n in BOTTOM) add(BottomDest(
                         if (n.tab == Tab.Connection) tr("Connect") else n.title,
                         n.icon, !more && n.tab == tab, n.tab != null && isOn(core, n.tab),
@@ -584,6 +591,11 @@ private fun Page(core: Core, v: Int, resumed: Int, tab: Tab, modifier: Modifier)
         Column(modifier.fillMaxHeight().padding(horizontal = 24.dp, vertical = 20.dp)) { Column(Modifier.widthIn(max = 820.dp).weight(1f).align(Alignment.CenterHorizontally)) { DropPage(core, v) } }
         return
     }
+    // Terminal: all of the page.
+    if (tab == Tab.Terminal && !peerMode(core)) {
+        Box(modifier.fillMaxSize()) { TermPage(core, resumed) }
+        return
+    }
     // Flick: its list is the height of the screen.
     if (tab == Tab.Flick) {
         var intro by remember { mutableStateOf(Flick.linked(core) && core.store.prefsString("flick.tour", "").isEmpty()) }
@@ -607,6 +619,7 @@ private fun Page(core: Core, v: Int, resumed: Int, tab: Tab, modifier: Modifier)
                 Tab.Cursor -> CursorPage(core, v)
                 Tab.Keyboard -> KeyboardPage(core, v)
                 Tab.Remote -> RemotePage(core, v)
+                Tab.Deck -> DeckPage(core, v)
                 Tab.Apps -> PcAppsPage(core, v)
                 Tab.Plugins -> PluginsPage(core, v)
                 Tab.Clipboard -> ClipboardPage(core, v)
@@ -614,7 +627,7 @@ private fun Page(core: Core, v: Int, resumed: Int, tab: Tab, modifier: Modifier)
                 Tab.Files -> FilesPage(core, v)
                 Tab.Flick -> Unit // above
                 Tab.Rezume -> RezumePage(core, v)
-                Tab.Drop -> Unit // above
+                Tab.Drop, Tab.Terminal -> Unit // above
                 Tab.Activity -> ActivityPage(core, v)
                 Tab.Sound -> SoundPage(core, v)
                 Tab.Media -> MediaPage(core, v)
@@ -903,7 +916,7 @@ internal fun ComputerCard(core: Core, name: String) {
         if (can.optBoolean("sleep")) add { ActTile(Ico.sleep, tr("Sleep"), name, false, it) { core.dev.ask("sleep") } }
         if (can.optBoolean("ring")) add { ActTile(Ico.bell, if (ringing) tr("Stop") else tr("Ring"), name, ringing, it) { core.dev.ask(if (ringing) "ringStop" else "ring") } }
     }
-    MacCard(tr("Quick actions"), plain = true, action = { Text("Ecosystem " + theirs.ifEmpty { tr("Older") }, color = if (older) pal.bad else pal.faint, fontSize = 12.sp, modifier = Modifier.padding(end = 6.dp)) }) {
+    MacCard(tr("Quick actions"), plain = true, action = { Text("TwinDesk " + theirs.ifEmpty { tr("Older") }, color = if (older) pal.bad else pal.faint, fontSize = 12.sp, modifier = Modifier.padding(end = 6.dp)) }) {
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
             val cols = if (maxWidth >= 640.dp) tiles.size.coerceIn(1, 4) else 2
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1337,6 +1350,8 @@ private fun ScreenPage(core: Core, v: Int) {
             MacRow(tr("Drag"), tr("Select or move windows"))
             MacRow(tr("Two fingers"), tr("Scrolls"))
         }
+        SwitchRow(tr("On-screen mouse"), tr("Lies beside the pointer, with two buttons and a wheel. Slide it to move the pointer."), core.store.flag("screen.mouse", false)) { s.setOpt("screen.mouse", it) }
+        SwitchRow(tr("Keyboard for text fields"), tr("Comes up by itself when you tap a text field. Needs TwinDesk 4 on {name}.", "name" to name), core.store.flag("screen.autoKeyboard", false)) { s.setOpt("screen.autoKeyboard", it) }
         if (!s.inputOn) MacRow(tr("Input is off"), tr("Input refused. Share screen › Receive input on {name}.", "name" to name))
     }
     MacCard(tr("Gamepad")) {
@@ -1357,6 +1372,9 @@ private fun ScreenPage(core: Core, v: Int) {
         // The same setting as Share screen › Resolution on the computer (pair.sync "res"): either side changes both.
         MacRow(tr("Resolution"), tr("Share screen › Resolution on {name}", "name" to name), first = true) {
             Choice(listOf(1080 to "1080p", 1440 to "1440p", 2160 to "4K", 0 to tr("Full")), res.toIntOrNull(), fill = LocalConfiguration.current.screenWidthDp < 600) { core.sync.setValue("res", it) }
+        }
+        if (TdNative.there) MacRow(tr("Stream"), tr("TdStream is the fastest. Where it can’t get through, WebRTC takes over.")) {
+            Choice(listOf(false to "TdStream", true to "WebRTC"), s.webrtc, fill = LocalConfiguration.current.screenWidthDp < 600) { s.setWebrtc(it) }
         }
         SwitchRow(tr("{name}’s sound with the screen", "name" to name), tr("When {name} shares audio with its screen", "name" to name), core.store.flag("screen.sound", false)) { s.setOpt("screen.sound", it) }
         SwitchRow(tr("Smooth motion"), tr("Smoother, about one frame of delay"), core.store.flag("screen.smooth", false)) { s.setOpt("screen.smooth", it) }
@@ -2248,6 +2266,7 @@ private fun GeneralPage(core: Core, v: Int) {
     if (tab == "security") {
         BankCard(core, v) // banking apps: debugging off and TwinDesk closes (BankGuard.kt)
     }
+    if (tab == "appearance") { AppearanceCard(); AppIconCard() }
     if (tab == "language") LanguageCard(core)
     if (tab == "general") {
         MacCard(tr("This device")) {
@@ -2456,7 +2475,7 @@ private fun AboutPage(core: Core, v: Int) {
         Logo(110)
         Text(tr("TwinDesk for Android"), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = pal.text, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 10.dp))
         Text(tr("All your computers and phones as one desk"), color = pal.text, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
-        Text(tr("by Palash Goswami"), color = pal.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
+        Text(tr("by inukaasith"), color = pal.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
         Text(tr("Version {version}", "version" to BuildConfig.VERSION_NAME), color = pal.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp, bottom = 20.dp))
     }
     val ctx = LocalContext.current
@@ -2501,12 +2520,16 @@ private fun AboutPage(core: Core, v: Int) {
     }
     MacCard(tr("Made by")) {
         MacRow("Palash Goswami", "Ecosystem", first = true) {}
+        MacRow(tr("Source code"), "github.com/Palash14M/Ecosystem") { Secondary("GitHub") { open("https://github.com/Palash14M/Ecosystem") } }
+        MacRow(tr("Releases"), tr("New versions for every platform")) { Secondary(tr("Open")) { open("https://github.com/Palash14M/Ecosystem/releases") } }
     }
     MacCard(tr("License")) {
         MacRow(tr("GNU General Public License v3"), tr("Free and open source. Copyright © 2026 inukaasith"), first = true) {
-            Secondary(tr("Read")) { open("https://www.gnu.org/licenses/gpl-3.0.html") }
+            Secondary(tr("Read")) { open("https://github.com/Palash14M/Ecosystem/blob/main/LICENSE") }
         }
         MacRow(tr("Screen, input and sound over wireless debugging"), "scrcpy-server (Apache-2.0)")
         MacRow(tr("Network"), "OkHttp (Apache-2.0)")
     }
+    Text(tr("Crafted with ☕ and ❤️ in Sri Lanka 🇱🇰"), color = pal.muted, fontSize = 13.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 24.dp))
 }

@@ -5,7 +5,7 @@
 'use strict';
 
 UI.tab({
-  id: 'connection', // was Overview: the device's own Overview is shared/ui-device-*.js
+  id: 'connection', // was Overview: the device's own Overview is shared/ui/ui-device-*.js
   order: 1,
   title: window.I18n.t('Connection'),
   heading: window.I18n.t('Connection'),
@@ -49,12 +49,6 @@ UI.tab({
     let hsShown = false;
     const peerDev = el('div', { class: 'device mac' });
     const how = UI.iphone ? UI.iphone.slider() : null; // an iPhone: Hybrid | TwinDesk | ANCS
-    const ancsCard = UI.iphone ? UI.iphone.ancsCard() : null; // the iPhone linked over Bluetooth: Connect full, Disconnect, Unlink
-    const androidConn = UI.android ? UI.android.card() : null; // an Android phone: the same popup for it (shared/ui-android.js)
-    // iPhone or iPad: the popup that checks this computer, pairs and says what works (shared/ui-iphone.js).
-    const iphoneConn = UI.iphone && api.qrPair ? UI.card(t('iPhone or iPad'), [UI.row(t('Connect an iPhone or iPad'),
-      t('The TwinDesk app with a QR code, its notifications over Bluetooth, or both.'),
-      [UI.button(t('Connect'), () => UI.iphone.connect(), 'small primary')])]) : null;
     const hero = el('div', { class: 'card hero' }, [
       el('div', { class: 'hero-devices' }, [
         el('div', { class: 'hero-device' }, [el('div', { class: 'device pc' }), pcName]),
@@ -73,7 +67,7 @@ UI.tab({
     // ---- this PC + connect by address (always visible) ----
     const addrVal = el('span', { class: 'value addr', attrs: { 'data-literal': '' } });
     const copyBtn = UI.button(t('Copy'), () => UI.state && api.copyText(UI.state.addresses[0] || ''), 'small');
-    const addrRow = UI.row('{me}', '', [addrVal, copyBtn]);
+    const addrRow = UI.connect.here(addrVal, copyBtn); // this computer, and Connect device
     const ipInput = el('input', { type: 'text', placeholder: '192.168.1.20', autocomplete: 'off', spellcheck: false, attrs: { 'aria-label': t('Address') } });
     let asking = '';
     const ipBtn = UI.button(t('Connect'), async () => {
@@ -82,13 +76,12 @@ UI.tab({
       asking = v;
       render();
       try { await api.connectAddress(v); } finally { asking = ''; render(); }
-    }, 'small primary');
+    }, 'small');
     ipInput.onkeydown = (e) => { if (e.key === 'Enter') ipBtn.click(); };
     const ipRow = UI.row(t('Connect by address'), '', [el('span', { class: 'field-go' }, [ipInput, ipBtn])], { literal: true });
 
     // ---- found nearby (always visible) ----
     const discRow = UI.row(t('Can’t look for computers on this network.'), '', [UI.button(t('Fix firewall'), () => api.fixFirewall(), 'small')], { literal: true });
-    const foundList = el('div');
     // General's two Bluetooth switches, here too: who can turn up through Bluetooth.
     const bleSw = UI.switch((v) => api.setNet({ ble: v }), { label: t('Bluetooth with phones') });
     const blePcSw = UI.switch((v) => api.setNet({ blePc: v }), { label: t('Bluetooth with computers') });
@@ -101,12 +94,11 @@ UI.tab({
     }, 'small');
 
     const ADB = { needsPair: ['bad', t('Pair once')], waitingWifi: ['bad', t('Off')], connecting: ['muted', t('Looking…')], missing: ['bad', t('Missing')], error: ['bad', t('Problem')] };
-    // The phone's wireless debugging: the one-to-one app's card (shared/ui-adb.js): state, steps, pairing by code or
+    // The phone's wireless debugging: the one-to-one app's card (shared/ui/ui-adb.js): state, steps, pairing by code or
     // QR code, and the full app over the standard one. It follows the selected phone.
     const adb = UI.adbCard();
-    const tether = UI.tetherCard ? UI.tetherCard() : null; // Internet over USB (shared/ui-adb.js)
-    const phoneNet = UI.phoneNetCard ? UI.phoneNetCard() : null; // the phone's internet here (shared/ui-adb.js)
-    const qrPair = UI.qrPairCard ? UI.qrPairCard() : null; // pair a phone with a QR code (shared/ui-qrpair.js)
+    const tether = UI.tetherCard ? UI.tetherCard() : null; // Internet over USB (shared/ui/ui-adb.js)
+    const phoneNet = UI.phoneNetCard ? UI.phoneNetCard() : null; // the phone's internet here (shared/ui/ui-adb.js)
 
     // Every phone whose screen/mouse/keyboard connection (wireless debugging or cable) is not working yet, each with
     // a Fix button: it makes that phone the selected one (its pairing fields show below) and tries again.
@@ -128,25 +120,28 @@ UI.tab({
     let devicesKey = '';
 
     const pairedList = el('div');
-    const webCard = UI.webConnCard ? UI.webConnCard() : null; // TwinDesk Web's paired devices (shared/ui-web.js)
+    const webCard = UI.webConnCard ? UI.webConnCard() : null; // TwinDesk Web's paired devices (shared/ui/ui-web.js)
     const doctor = UI.connectionDoctor ? UI.connectionDoctor('windows') : null;
 
-    // Three groups, as General's list: Nearby (this computer's addresses, who's around, pairing), Paired (and TwinDesk Web), Settings.
+    const lists = UI.connect.nearby({ top: [discRow], actions: [refresh] }); // on the network, and over Bluetooth
+    const ancsNear = UI.iphone ? UI.iphone.ancsCard() : null; // the iPhone linked over Bluetooth: Connect full, Disconnect, Unlink
+    const ancsPaired = ancsNear && UI.iphone.ancsCard();
+    const tail = UI.connect.tailscale();
+    // One section at a time, as General: Nearby (the device connected, this computer, who's around and Connect device), Paired (devices, TwinDesk Web, ANCS), Tailscale, Settings.
     body.append(UI.groupedSections([
       { id: 'nearby', title: t('Nearby'), cards: [
-          UI.card('', [addrRow, ipRow]),
-          UI.card(t('Found nearby'), [discRow, foundList], { actions: [refresh] }),
-          ...(qrPair ? [qrPair.el] : []),
-          ...(ancsCard ? [ancsCard.el] : []),
-          ...(androidConn ? [androidConn] : []),
-          ...(iphoneConn ? [iphoneConn] : []),
+          UI.card('', [addrRow, ipRow], { cls: 'cx-top' }),
+          ...(webCard ? [webCard.hero] : []),
           hero,
+          ...lists.cards, ...(ancsNear ? [ancsNear.el] : []), UI.connect.big(),
       ] },
       { id: 'paired', title: t('Paired'), cards: [
-          UI.card(t('Paired'), [pairedList]),
+          UI.card(t('Devices'), [pairedList]),
           ...(webCard ? [webCard.el] : []),
+          ...(ancsPaired ? [ancsPaired.el] : []),
       ] },
-      // An Android phone's wireless debugging, a page of its own (shared/ui-adb.js; hidden, and its link with it,
+      ...(tail ? [{ id: 'tailscale', title: t('Tailscale'), cards: tail.cards }] : []),
+      // An Android phone's wireless debugging, a page of its own (shared/ui/ui-adb.js; hidden, and its link with it,
       // without a connected phone).
       { id: 'adb', title: t('Wireless debugging'), cards: [adb.el] },
       { id: 'settings', title: t('Settings'), cards: [
@@ -183,7 +178,8 @@ UI.tab({
       status.textContent = bad ? t('This {kind} looks different now. Forget it and pair again.', { kind: t(p.kind) })
         : connected ? UI.fill(t(s.kvmState.message || '') || where(s) || t('Connected'))
           : s.peer ? t('Open TwinDesk on {name}.', { name: s.peer.name })
-            : t('Pick a computer below, or connect by address.');
+            : t('Nothing connected');
+      if (!bad && !connected && s.pairing) status.textContent = linkText.textContent;
       status.classList.toggle('bad', bad);
       // Disconnected here or by the other side, taken over, or in use by another device.
       const stopped = l.state === 'stopped';
@@ -194,10 +190,11 @@ UI.tab({
       discBtn.hidden = !connected;
       againBtn.hidden = connected || !s.paired || !(stopped || busyBy);
       againBtn.textContent = busyBy || (stopped && l.message) ? t('Take over') : t('Connect');
-      sessionBtns.hidden = discBtn.hidden && againBtn.hidden;
+      hero.classList.toggle('idle', !connected); // the picture of the two: only while they are connected
+      hero.hidden = !connected && againBtn.hidden && status.textContent === t('Nothing connected'); // Connect device is below
+      if (ancsNear) { ancsNear.update(s); ancsPaired.update(s); }
+      if (tail) tail.update(s);
       if (how) how.update(s);
-      if (ancsCard) ancsCard.update(s);
-      if (iphoneConn) iphoneConn.hidden = !!(UI.isIphone && UI.isIphone(s) && UI.anyConnected(s));
       // Moving the session to Wi-Fi (files, screens through Bluetooth: netlink.js)
       const n = s.net || {};
       const moving = { hotspot: t('Switch on {name}’s hotspot, then type its name and password here.', { name: p.name }), asking: t('Asking {name} for Wi-Fi…', { name: p.name }), hosting: t('Starting Wi-Fi Direct for {name}…', { name: p.name }), joining: t('Joining {ssid}…', { ssid: n.ssid || 'Wi-Fi' }), joined: t('On Wi-Fi with {name}', { name: p.name }) }[n.state];
@@ -222,11 +219,10 @@ UI.tab({
 
       adb.update(s);
 
-      if (tether) tether.update(s); // the phone's wireless debugging (shared/ui-adb.js)
+      if (tether) tether.update(s); // the phone's wireless debugging (shared/ui/ui-adb.js)
 
       if (phoneNet) phoneNet.update(s);
       const ph = s.phone || {};
-      if (qrPair) qrPair.update(s);
 
       // A phone that is only just connecting is not a problem yet: 'connecting' counts after 8 s.
       const now = Date.now();
@@ -243,7 +239,7 @@ UI.tab({
         fixList.replaceChildren(...broken.map((p) => {
           const [cls, label] = ADB[p.state] || ADB.error;
           const pill = el('span', { class: `pill ${cls}`, text: label });
-          const fix = UI.button(t('Fix'), () => Promise.resolve(api.setActivePeer(p.id)).then(() => api.phoneRetry(p.id)), 'small primary');
+          const fix = UI.button(t('Fix'), () => Promise.resolve(api.setActivePeer(p.id)).then(() => { api.phoneRetry(p.id); if (p.state !== 'missing') UI.adbSetup(); }), 'small primary');
           return UI.row(p.name || t('Phone'), t(p.message || '') || FIX_HINT[p.state] || '', [pill, fix], { literal: true });
         }));
       }
@@ -268,16 +264,16 @@ UI.tab({
       const live = s.peer && connected ? s.peer.id : '';
       const peers = s.peers || [];
       const up = new Set(peers.filter((d) => d.connected).map((d) => d.id)); // every connected device
-      const fk = JSON.stringify([s.found, [...known], [...up], busy, blocked]);
+      const fk = JSON.stringify([s.found, [...known], [...up], busy, blocked, UI.mapFull(s)]);
       if (fk !== foundKey) {
         foundKey = fk;
         let focus = null;
-        const rows = s.found.flatMap((dev) => {
+        const rows = UI.foundOnce(s.found, known).flatMap((dev) => {
           const isKnown = known.has(dev.id);
           const online = up.has(dev.id);
           // A Mac hosts; with a PC or Linux the one who clicks is the guest. A phone is asked to pair.
           // Another computer can be paired while others are connected.
-          const btn = online || isKnown ? null : UI.button(dev.os === 'mac' || dev.os === 'android' || dev.os === 'ios' ? t('Pair') : t('Connect'), () => api.pair(dev.id), 'small' + (dev.invited ? ' primary' : ''));
+          const btn = online || isKnown ? null : UI.pairButton(dev.os === 'mac' || dev.os === 'android' || dev.os === 'ios' ? t('Pair') : t('Connect'), s, dev, () => api.pair(dev.id), 'small' + (dev.invited ? ' primary' : ''));
           if (btn) btn.disabled = busy;
           // Paired: Take over (the computer we're a guest of: a takeover hello; one that connects to us:
           // invited, and its hello takes the session from whoever has it).
@@ -287,23 +283,24 @@ UI.tab({
           // On several networks (a cable and Wi-Fi): one row per network, each with its own Connect.
           const routes = dev.os === 'android' || dev.os === 'ios' ? [] : dev.routes || [];
           const many = routes.length > 1 && !!btn;
-          const where = routes.length > 1 ? routes.map((x) => x.address).join(', ') : dev.address;
+          const where = routes.length > 1 ? routes.map((x) => x.address).join(', ') : UI.connect.where(dev);
           const r = UI.row(dev.name, dev.invited ? t('{address} · wants to connect', { address: where }) : where, [
             online ? el('span', { class: 'pill good', text: t('Connected') }) : isKnown ? el('span', { class: 'pill muted', text: t('Paired') }) : null, many ? null : btn, take], { literal: true });
           r.querySelector('.text').prepend(UI.osIcon(UI.osOf ? UI.osOf(dev) : dev.os));
           r.classList.add('with-ico');
+          UI.connect.mark(r, dev);
           if (!many) return [r];
           return [r, ...routes.map((x) => {
-            const b = UI.button(btn.textContent, () => api.pair(dev.id, x.address), 'small' + (dev.invited ? ' primary' : ''));
+            const b = UI.pairButton(btn.textContent, s, dev, () => api.pair(dev.id, x.address), 'small' + (dev.invited ? ' primary' : ''));
             b.disabled = busy;
             const sub = UI.row(x.via ? x.via + ', ' + x.address : x.address, x.local ? t('From {address} here', { address: x.local }) : '', [b], { literal: true });
             sub.classList.add('route-row');
             return sub;
           })];
         });
-        if (!rows.length && !blocked) rows.push(UI.row(t('Looking for computers…'), t('Open TwinDesk on the other computer.')));
-        foundList.replaceChildren(...rows);
-        if (focus) focus.focus();
+        if (UI.mapFull(s)) rows.unshift(UI.mapFullRow());
+        lists.fill(rows, blocked ? null : UI.row(t('Looking for computers…'), t('Open TwinDesk on the other computer.')));
+        if (focus) { UI.reveal(focus); focus.focus(); }
       }
 
       // devices: the connected ones first, the selected one at the top
@@ -334,7 +331,7 @@ UI.tab({
           r.classList.add('with-ico');
           return r;
         });
-        devicesList.replaceChildren(...(drows.length ? drows : [UI.row(t('No devices yet'), t('Pair with a computer in Found nearby.'))]));
+        devicesList.replaceChildren(...(drows.length ? drows : [UI.row(t('No devices yet'), t('Pair with a computer in Nearby.'))]));
       }
 
       // paired
@@ -344,7 +341,7 @@ UI.tab({
       if (pk === pairedKey) return;
       pairedKey = pk;
       const all = [
-        ...(s.paired ? [{ id: s.paired.macId, name: s.paired.macName, os: s.paired.os, hint: s.paired.address, forget: () => api.forget(), connect: () => api.connectAgain() }] : []),
+        ...(s.paired ? [{ id: s.paired.macId, name: s.paired.macName, os: s.paired.os, hint: UI.connect.where(s.paired), forget: () => api.forget(), connect: () => api.connectAgain() }] : []),
         ...s.guests.map((g) => ({ id: g.id, name: g.name, os: g.os, hint: g.lastSeen ? t('Last seen {time}', { time: UI.ago(g.lastSeen) }) : '', forget: () => api.forgetGuest(g.id),
           connect: near.has(g.id) ? () => api.connectGuest(g.id) : null })),
       ];
@@ -364,7 +361,7 @@ UI.tab({
         r.querySelector('.text').prepend(UI.osIcon(UI.osOf ? UI.osOf(x) : x.os));
         r.classList.add('with-ico');
         return r;
-      }) : [UI.row(t('Nothing paired yet'), t('Pair with a computer in Found nearby.'))]));
+      }) : [UI.row(t('Nothing paired yet'), t('Pair with a computer in Nearby.'))]));
     };
     return update;
   },

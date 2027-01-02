@@ -47,7 +47,7 @@ UI.tab({
       badgesEl,
       verEl,
       el('div', { class: 'about-tag', text: I18n.t('All your computers and phones as one desk') }),
-      el('div', { class: 'about-tag', text: I18n.t('by Palash Goswami') }),
+      el('div', { class: 'about-tag', text: I18n.t('by inukaasith') }),
     ]);
 
     // Updates: new releases of TwinDesk on GitHub.
@@ -69,7 +69,7 @@ UI.tab({
     const build = facts(I18n.t('This app'), ['Version', 'Built for', 'Electron', 'Chromium', 'Node.js']);
     const thanksRow = UI.row(I18n.t('Thanks'), '');
 
-    const editions = UI.editions ? UI.editions('win') : null; // About › Editions (shared/ui-editions.js)
+    const editions = UI.editions ? UI.editions('win') : null; // About › Editions (shared/ui/ui-editions.js)
 
     body.append(
       hero,
@@ -80,6 +80,8 @@ UI.tab({
       ], { cls: 'keep-on' }),
       UI.card(I18n.t('Made by'), [
         UI.row('Palash Goswami', 'Ecosystem', []),
+        UI.row(I18n.t('Source code'), 'github.com/Palash14M/Ecosystem', [link('GitHub', 'github')]),
+        UI.row(I18n.t('All releases'), I18n.t('Downloads for macOS, Windows and Linux'), [link(I18n.t('Releases'), 'releases')]),
         UI.row(I18n.t('Log files'), I18n.t('What TwinDesk did and any crash, to attach to a bug report'), [link(I18n.t('Open log folder'), 'logs')]),
       ], { cls: 'keep-on' }),
       ...(editions ? [editions.card] : []),
@@ -88,6 +90,7 @@ UI.tab({
       UI.card(I18n.t('Licence'), [
         UI.row(I18n.t('GNU General Public License v3'), I18n.t('Free and open source. Copyright © 2026 inukaasith'), [link(I18n.t('Read'), 'licence')]),
         thanksRow,
+        UI.row('Crafted with ☕ and ❤️ in Sri Lanka 🇱🇰', '', [], { literal: true }),
       ], { cls: 'keep-on' }),
     );
 

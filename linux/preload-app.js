@@ -25,7 +25,7 @@ contextBridge.exposeInMainWorld('macshare', {
   setChats: call('setChats'), // Messages: chat apps in one inbox
   qrPair: call('qrPair'), // Connection: pair a phone with a QR code
   wallpaper: call('wallpaper'), // Home: this computer's desktop picture (shared/wallpaper.js)
-  qrShare: call('qrShare'), // File Sharing: Share by QR code (shared/ui-qrshare.js)
+  qrShare: call('qrShare'), // File Sharing: Share by QR code (shared/ui/ui-qrshare.js)
   adbQr: call('adbQr'), // wireless debugging: pair with a QR code (on / off)
   notifReply: call('notifReply'), // answer a phone chat's notification
   skipSetup: call('skipSetup'),
@@ -64,13 +64,15 @@ contextBridge.exposeInMainWorld('macshare', {
   clearHistory: call('clearHistory'),
   clearNotifHistory: call('clearNotifHistory'),
   pinHistory: call('pinHistory'),
+  removeHistory: call('removeHistory'), // one of Recent: {index, at}
+  removeNotifs: call('removeNotifs'), // … of the notifications: their ids
   history: call('history'),
   setTab: call('setTab'),
   setMulti: call('setMulti'),
   setModules: call('setModules'), // General › Modules
   plugins: call('plugins'), // General › Plugins: its window (shared/plugins-app.js)
   onPluginsFeature: (fn) => ipcRenderer.on('plugins-feature', (_e, o) => fn(o)), // a feature switched there
-  onPluginsUi: (fn) => ipcRenderer.on('plugins-ui', (_e, o) => fn(o)), // what plugins add here changed (shared/ui-plugins.js)
+  onPluginsUi: (fn) => ipcRenderer.on('plugins-ui', (_e, o) => fn(o)), // what plugins add here changed (shared/ui/ui-plugins.js)
   drop: call('drop'), // Drop (shared/drop-host.js)
   soundRoute: call('soundRoute'), soundSpeakers: call('soundSpeakers'), soundOwn: call('soundOwn'), soundVolume: call('soundVolume'), // Audio › the mixer
   deckOn: call('deckOn'), deckSave: call('deckSave'), deckTry: call('deckTry'), deckApps: call('deckApps'), deckState: call('deckState'), deckGitHub: call('deckGitHub'), deckObs: call('deckObs'), deckSetObs: call('deckSetObs'), deckRun: call('deckRun'), deckPick: call('deckPick'), // the Deck page
@@ -85,6 +87,7 @@ contextBridge.exposeInMainWorld('macshare', {
   setReZume: call('setReZume'), // ReZume tab (shared/rezume.js)
   rezumeDo: call('rezumeDo'), // … Open, Dismiss, Send to
   openTerminal: call('openTerminal'),
+  termMesh: call('termMesh'), // Terminal: whether a phone may open one here (shared/ui/ui-term-mesh.js)
   setupSshd: call('setupSshd'),
   setFiles: call('setFiles'),
   setDrive: call('setDrive'), // File Sharing › TwinDesk Drive
@@ -116,6 +119,7 @@ contextBridge.exposeInMainWorld('macshare', {
   setPcScreen: call('setPcScreen'),
   setPcScreenMode: call('setPcScreenMode'),
   connectPhone: call('connectPhone'),
+  connectUsb: call('connectUsb'),
   disconnectPhone: call('disconnectPhone'),
   setPhone: call('setPhone'),
   setMount: call('setMount'),

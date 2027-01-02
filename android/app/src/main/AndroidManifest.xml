@@ -75,7 +75,7 @@
     </queries>
 
     <application
-        android:label="Ecosystem"
+        android:label="${appLabel}"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/Theme.TwinDesk"
@@ -210,6 +210,16 @@
             android:windowSoftInputMode="adjustResize"
             android:launchMode="singleTask" />
 
+        <!-- The computer's terminal, full screen (Term.kt). -->
+        <activity
+            android:name=".TermActivity"
+            android:exported="false"
+            android:label="@string/label_terminal"
+            android:theme="@style/Theme.TwinDesk"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|uiMode|keyboard|keyboardHidden|navigation"
+            android:windowSoftInputMode="adjustResize"
+            android:launchMode="singleTop" />
+
         <!-- The Deck full screen (Deck.kt): held landscape unless the computer's Deck says portrait. -->
         <receiver android:name=".DeskReceiver" android:exported="false">
             <intent-filter>
@@ -222,7 +232,7 @@
         <activity
             android:name=".PluginActivity"
             android:exported="false"
-            android:label="Ecosystem"
+            android:label="${appLabel}"
             android:theme="@style/Theme.TwinDesk"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboard|keyboardHidden|navigation|uiMode"
             android:windowSoftInputMode="adjustResize"

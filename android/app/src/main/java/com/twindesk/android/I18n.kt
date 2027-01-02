@@ -92,7 +92,7 @@ private val VAR = Regex("\\{(\\w+)\\}")
 // The text in this phone's language. {name} parts are filled once, so braces or dollars in a
 // device's name stay as they are.
 fun tr(text: String, vararg vars: Pair<String, Any?>): String {
-    val s = I18n.text(text).replace("TwinDesk", "Ecosystem").replace("Downloads › Ecosystem", "Downloads › TwinDesk").replace("Ecosystem Microphone", "TwinDesk Microphone")
+    val s = I18n.text(text).replace("TwinDesk", "Ecosystem").replace("NectarLink", "Ecosystem")
     if (vars.isEmpty()) return s
     return VAR.replace(s) { m -> vars.firstOrNull { it.first == m.groupValues[1] }?.second?.toString() ?: m.value }
 }

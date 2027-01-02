@@ -144,7 +144,7 @@ struct ViewerScreen: View {
         .persistentSystemOverlays(.hidden)
         .animation(.easeInOut(duration: 0.2), value: bar)
         .onAppear {
-            let h = host ?? WebHost("viewer.html", core: core)
+            let h = host ?? WebHost("viewer.html", core: core, picture: TdPicture.there ? TdPicture() : nil)
             host = h
             core.screen.attach(h)
             if !autoRotate { Orientation.lockAsNow() }
@@ -255,6 +255,10 @@ struct ViewerScreen: View {
     // view leaves a video black), into Photos.
     private func shot() {
         guard let h = host else { return }
+        if let p = h.picture, p.showing { // the page has none then
+            guard let img = p.shot() else { return show(tr("Couldn’t take the screenshot")) }
+            return save(img)
+        }
         let js = """
         const v = document.getElementById('video');
         if (!v || !v.videoWidth) return '';
@@ -268,11 +272,15 @@ struct ViewerScreen: View {
                   let data = Data(base64Encoded: String(url[url.index(after: comma)...])), let img = UIImage(data: data) else {
                 return show(tr("Couldn’t take the screenshot"))
             }
-            PHPhotoLibrary.requestAuthorization(for: .addOnly) { st in
-                guard st == .authorized || st == .limited else { return DispatchQueue.main.async { show(tr("Allow TwinDesk to add photos in Settings")) } }
-                PHPhotoLibrary.shared().performChanges({ PHAssetChangeRequest.creationRequestForAsset(from: img) }) { ok, _ in
-                    DispatchQueue.main.async { show(ok ? tr("Screenshot saved in Photos") : tr("Couldn’t take the screenshot")) }
-                }
+            save(img)
+        }
+    }
+
+    private func save(_ img: UIImage) {
+        PHPhotoLibrary.requestAuthorization(for: .addOnly) { st in
+            guard st == .authorized || st == .limited else { return DispatchQueue.main.async { show(tr("Allow TwinDesk to add photos in Settings")) } }
+            PHPhotoLibrary.shared().performChanges({ PHAssetChangeRequest.creationRequestForAsset(from: img) }) { ok, _ in
+                DispatchQueue.main.async { show(ok ? tr("Screenshot saved in Photos") : tr("Couldn’t take the screenshot")) }
             }
         }
     }
@@ -838,7 +846,11 @@ struct AboutView: View {
     @Environment(\.openURL) private var openURL
     @State private var copied = false
 
-    private static let licence = URL(string: "https://www.gnu.org/licenses/gpl-3.0.html")!
+    private static let portfolio = URL(string: "https://inukaasith.com")!
+    private static let github = URL(string: "https://github.com/InukaAsith/TwinDesk")!
+    private static let releases = URL(string: "https://github.com/InukaAsith/TwinDesk/releases")!
+    private static let issues = URL(string: "https://github.com/InukaAsith/TwinDesk/issues")!
+    private static let licence = URL(string: "https://github.com/InukaAsith/TwinDesk/blob/main/LICENSE")!
 
     private var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "" }
     private var build: String { Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "" }
@@ -854,8 +866,17 @@ struct AboutView: View {
                     DenseRow(symbol: "play.circle", title: tr("Intro")) { Button(tr("Play")) { ui.intro = true }.secondaryButton() }
                 }
                 DenseCard(title: tr("Made by")) {
-                    DenseRow(symbol: "person.crop.circle", title: "Palash Goswami", hint: "Ecosystem", divider: false) {
-                        EmptyView()
+                    DenseRow(symbol: "person.crop.circle", title: "Inuka Asith", hint: tr("Designed and built TwinDesk · inukaasith.com"), divider: false) {
+                        Button(tr("Portfolio")) { openURL(Self.portfolio) }.secondaryButton()
+                    }
+                    DenseRow(symbol: "chevron.left.forwardslash.chevron.right", title: tr("Source code"), hint: "github.com/InukaAsith/TwinDesk") {
+                        Button("GitHub") { openURL(Self.github) }.secondaryButton()
+                    }
+                    DenseRow(symbol: "arrow.down.circle", title: tr("All releases"), hint: tr("TwinDesk for macOS, Windows and Linux")) {
+                        Button(tr("Releases")) { openURL(Self.releases) }.secondaryButton()
+                    }
+                    DenseRow(symbol: "ladybug", title: tr("Report a problem"), hint: tr("Issues on GitHub")) {
+                        Button(tr("Report")) { openURL(Self.issues) }.secondaryButton()
                     }
                 }
             } right: {
@@ -869,7 +890,7 @@ struct AboutView: View {
                 }
                 DenseCard(title: tr("Updates")) {
                     let u = core.updates
-                    DenseRow(symbol: "arrow.triangle.2.circlepath", title: "Ecosystem", hint: updateHint, divider: false,
+                    DenseRow(symbol: "arrow.triangle.2.circlepath", title: "TwinDesk", hint: updateHint, divider: false,
                              stacked: u.available || (core.signer.mine && !core.signer.newer.isEmpty)) {
                         ButtonRow(spacing: 8) {
                             // Installed by a computer's TwinDesk: it installs the new version over this one.
@@ -901,6 +922,7 @@ struct AboutView: View {
                     DenseRow(symbol: "doc.text", title: tr("GNU General Public License v3"), hint: tr("Free and open source. Copyright © 2026 inukaasith"), divider: false) {
                         Button(tr("Read")) { openURL(Self.licence) }.secondaryButton()
                     }
+                    DenseRow(symbol: "heart", title: tr("Crafted with ☕ and ❤️ in Sri Lanka 🇱🇰")) { EmptyView() }
                 }
             }
         }
@@ -925,7 +947,7 @@ struct AboutView: View {
             Text(tr("Version {version} ({build})", ["version": version, "build": build])).font(.subheadline).foregroundStyle(.secondary)
             Text(tr("All your computers and phones as one desk"))
                 .font(.subheadline).multilineTextAlignment(.center).foregroundStyle(.secondary)
-            Text(tr("by Palash Goswami")).font(.footnote.weight(.semibold)).foregroundStyle(TDColor.accent)
+            Text(tr("by inukaasith")).font(.footnote.weight(.semibold)).foregroundStyle(TDColor.accent)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 8)

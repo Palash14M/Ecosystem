@@ -139,7 +139,7 @@ class Clip(core: Core) : Feature(core) {
             if (!core.link.accepts(route)) return@post
             lastIn = l
             lastOut = null
-            runCatching { cm.setPrimaryClip(ClipData.newPlainText("TwinDesk", l)) }
+            runCatching { cm.setPrimaryClip(ClipData.newPlainText("Ecosystem", l)) }
         }
     }
 
@@ -231,7 +231,7 @@ class Clip(core: Core) : Feature(core) {
         lastIn = text
         lastOut = null // … and what went out before it may go again
         remember(Item("in", text))
-        cm.setPrimaryClip(ClipData.newPlainText("TwinDesk", text))
+        cm.setPrimaryClip(ClipData.newPlainText("Ecosystem", text))
         core.changed()
     }
 
@@ -239,7 +239,7 @@ class Clip(core: Core) : Feature(core) {
     fun copyAgain(item: Item) {
         val uri = item.picture
         if (uri != null) runCatching { cm.setPrimaryClip(ClipData.newUri(core.ctx.contentResolver, "Picture", uri)) }
-        else cm.setPrimaryClip(ClipData.newPlainText("TwinDesk", item.text))
+        else cm.setPrimaryClip(ClipData.newPlainText("Ecosystem", item.text))
     }
 
     private fun remember(item: Item) {

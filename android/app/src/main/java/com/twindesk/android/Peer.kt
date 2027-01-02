@@ -550,7 +550,7 @@ class Peer(val core: Core) : PeerServer.Handler, Link.Events {
         val text = m.optString("text")
         if (!clipOn || text.isEmpty() || text.toByteArray().size > Proto.CLIP_MAX_BYTES) return
         clipLastIn = text
-        main.post { runCatching { (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("TwinDesk", text)) } }
+        main.post { runCatching { (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Ecosystem", text)) } }
     }
 
     // ---- notifications ----

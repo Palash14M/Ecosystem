@@ -66,6 +66,8 @@ UI.tab({
       { value: 60, label: t('60 fps') },
       { value: 30, label: t('30 fps, lighter') },
     ], (v) => set({ fps: Number(v) }));
+    const codecRow = UI.codecRow((v) => set({ codec: v })); // Encoder (shared/screencodec.js)
+    const wayRow = UI.wayRow((v) => set({ webrtc: v })); // TdStream or WebRTC (TwinDesk 4)
     const captureRow = UI.captureRow((v) => set({ capture: v })); // Capture (native-screen.js)
     const sound = UI.switch((v) => set({ sound: v }), { label: t('Include sound') });
     const input = UI.switch((v) => set({ input: v }), { label: t('Receive input') });
@@ -125,7 +127,7 @@ UI.tab({
         targetsBox.append(UI.row(target.name, t(target.error || ''), [seg, sel], { literal: true }));
       }
     };
-    // Multi-device: the sharing map (shared/ui-sharemap.js), drag a screen onto a device.
+    // Multi-device: the sharing map (shared/ui/ui-sharemap.js), drag a screen onto a device.
     const shareMap = window.ShareMap ? ShareMap.create({ assign: (id, c) => api.setPcScreenTarget(id, c), add: (size) => api.addVirtual(size), remove: (slot) => api.removeVirtual(slot), main: {
         // The main card: Mirror or Extend for a device that opens this screen itself (only while it's shared:
         // off, the card's pick waits), Mirror's monitor, Extend's size.
@@ -159,19 +161,23 @@ UI.tab({
     };
     const vdCard = UI.card(t('Virtual displays'), [vdList]);
     const screenCard = UI.card(t('Screen'), [UI.row(t('Mode'), '', [mode]), monitorRow, extendRow, customRow]); // the map's main card is the same, so hidden with the map
+    const web = UI.webShare && UI.webShare.card(), tail = UI.webShare && UI.webShare.tailscale(); // in a browser, one QR code
     body.append(
       missing,
       UI.groupedSections([
-        { id: 'screens', title: t('Screens'), cards: [...(shareMap ? [shareMap.el] : []), screens, screenCard, vdCard] },
-        { id: 'quality', title: t('Quality'), cards: [UI.card(t('Quality'), [UI.row(t('Resolution'), t('Limits video height, preserving aspect ratio. Full size sends the original pixels.'), [streamSize]), UI.row(t('Quality'), '', [quality]), UI.row(t('Frame rate'), '', [frameRate]), paceRow, captureRow], { cls: 'keep-on' })] },
-        { id: 'sound', title: t('Sound and control'), cards: [UI.card(t('Sound and control'), [UI.row(t('Include sound'), '', [sound]), inputRow], { cls: 'keep-on' }), UI.card(t('Remote'), [remoteRow, stopOnDropRow], { cls: 'keep-on' })] },
-        { id: 'stats', title: t('Statistics'), cards: [details] },
+        { id: 'screens', title: t('Screens'), cards: [web && web.el, ...(shareMap ? [shareMap.el] : []), screens, screenCard, vdCard] },
+        { id: 'quality', title: t('Quality'), cards: [UI.card(t('Quality'), [UI.row(t('Resolution'), t('Limits video height, preserving aspect ratio. Full size sends the original pixels.'), [streamSize]), UI.row(t('Quality'), '', [quality]), UI.row(t('Frame rate'), '', [frameRate]), paceRow, wayRow, codecRow, captureRow], { cls: 'keep-on' })] },
+        { id: 'sound', title: t('Sound and control'), cards: [UI.card(t('Sound and control'), [UI.row(t('Include sound'), '', [sound]), inputRow], { cls: 'keep-on' }), UI.card(t('Remote'), [remoteRow, stopOnDropRow], { cls: 'keep-on' }), UI.padShortcut && UI.padShortcut()] },
+        ...(tail ? [{ id: 'tailscale', title: t('Tailscale'), cards: tail.cards }] : []),
+        { id: 'stats', title: t('Statistics'), cards: [UI.untitled(details)] },
         // The display driver last: installed once, rarely touched.
         { id: 'driver', title: t('Display driver'), cards: [UI.card('', [driver, note], { cls: 'keep-on' })] },
       ]),
     );
 
     return (s) => {
+      if (web) web.update(s);
+      if (tail) tail.update(s);
       const p = s.pcScreen;
       const v = p.vdd;
       const connected = s.link.state === 'connected';
@@ -222,7 +228,9 @@ UI.tab({
       customSize.set(p.extendPx);
       streamSize.options([...streamSizes, { value: 'extend', label: t('Follow Size ({width} × {height})', { width: p.extendPx[0], height: p.extendPx[1] }) }]);
       streamSize.set(p.maxHeight);
-      captureRow.render(p.capture);
+      wayRow.render(p.webrtc, p.ways);
+      codecRow.render(p.codec, p.ways);
+      captureRow.render(p.capture, p.own, p.ways);
       quality.set(p.mbps);
       frameRate.set(p.fps || 0);
       paceRow.render(s);

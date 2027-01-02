@@ -1,8 +1,7 @@
 {
   "name": "macshare-win",
-  "productName": "Ecosystem",
-  "author": "Palash Goswami",
-  "version": "3.6.6",
+  "author": "Palash Goswami", "productName": "Ecosystem",
+  "version": "4.0.0",
   "description": "Ecosystem for Windows: pair with a Mac, view its screen, share mouse, keyboard and clipboard.",
   "license": "GPL-3.0",
   "private": true,

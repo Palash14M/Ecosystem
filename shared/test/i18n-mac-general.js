@@ -31,9 +31,9 @@ function render(locale) {
     langPicker: (change) => el('langs', { change, set(value) { this.value = value; } }),
     pictures(options, change) { return this.segmented(options, change); },
     mediaControlsRow: () => ({ el: el('media'), update() {} }),
-    enginesRows: () => ({ rows: [], update() {} }), // shared/ui-engines.js
+    enginesRows: () => ({ rows: [], update() {} }), // shared/ui/ui-engines.js
     portRows: () => ({ rows: [], update() {} }),
-    // shared/ui-look.js
+    // shared/ui/ui-look.js
     styleRow: () => Object.assign(el('row'), { render() {} }),
     themeRow: () => Object.assign(el('row'), { render() {} }),
     accentRow: () => Object.assign(el('row'), { render() {} }),
@@ -106,4 +106,4 @@ function render(locale) {
 }
 render('en');
 render('zh-CN');
-console.log('i18n-mac-general: General/About/Setup translate both locales and preserve native/user values');
+console.log('i18n-mac-general: General/About/Setup translate both locales and preserve core/user values');

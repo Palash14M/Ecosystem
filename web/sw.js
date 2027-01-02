@@ -74,13 +74,13 @@ function setBadge(n) {
 
 self.addEventListener('push', (e) => {
   let m = {};
-  try { m = e.data ? e.data.json() : {}; } catch (_) { m = { title: 'Ecosystem', body: e.data ? e.data.text() : '' }; }
+  try { m = e.data ? e.data.json() : {}; } catch (_) { m = { title: 'TwinDesk', body: e.data ? e.data.text() : '' }; }
   e.waitUntil((async () => {
     // A page in front shows it itself (the computer only pushes when none is: this is a race).
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     if (wins.some((w) => w.visibilityState === 'visible') && m.kind !== 'test') return;
     if (typeof m.badge === 'number') setBadge(m.badge);
-    await self.registration.showNotification(m.title || 'Ecosystem', {
+    await self.registration.showNotification(m.title || 'TwinDesk', {
       body: m.body || '', tag: m.tag || undefined, renotify: m.kind === 'clip', icon: '/icon.png', badge: '/icon.png',
       data: { go: m.go || '', kind: m.kind || '' }, timestamp: Date.now(),
     });

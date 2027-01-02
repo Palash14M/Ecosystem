@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.widthIn
@@ -42,6 +43,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -92,42 +94,80 @@ data class Palette(
     val onAccent: Color get() = if (accent.luminance() > 0.32f) androidx.compose.ui.graphics.lerp(accent, Color.Black, 0.78f) else Color.White
 }
 
+private val Light = Palette(
+    accent = Color(0xFF0A84FF), accentSoft = Color(0x1F0A84FF), content = Color(0xFFF2F2F5), sidebar = Color(0xFFE8E8ED), card = Color.White,
+    line = Color(0x14000000), text = Color(0xFF1D1D1F), muted = Color(0xFF6E6E73), faint = Color(0xFFA1A1A6),
+    good = Color(0xFF30B94D), warn = Color(0xFFE8A10C), bad = Color(0xFFE5373A), trackOff = Color(0x1F000000), hover = Color(0x0D000000),
+)
 private val Dark = Palette(
     accent = Color(0xFF0A84FF), accentSoft = Color(0x380A84FF), content = Color(0xFF1E1E1F), sidebar = Color(0xFF2B2B2D), card = Color(0xFF2A2A2C),
     line = Color(0x12FFFFFF), text = Color(0xFFF5F5F7), muted = Color(0xFF98989D), faint = Color(0xFF6C6C70),
     good = Color(0xFF32D74B), warn = Color(0xFFFFB340), bad = Color(0xFFFF453A), trackOff = Color(0x29FFFFFF), hover = Color(0x0FFFFFFF),
 )
 
-val LocalPalette = staticCompositionLocalOf { Dark }
+val LocalPalette = staticCompositionLocalOf { Light }
 val pal: Palette @Composable get() = LocalPalette.current
 
+// The look (General › Appearance, as on the computers: shared/look.js): the theme (system, light,
+// dark) and the accent colour, "" following the phone's own (Material You, Android 12+; else blue).
+// A local preference, never synchronized.
 // The Material 3 Expressive look, on the phone and the tablet alike (TwinDesk Web has it too): bigger
 // soft cards without borders, a faint shadow, pill buttons. Off: the older Mac-like one.
 object Modern { var on = true }
 
-internal fun paletteOf(): Palette {
-    val a = Color(0xFF12DDF6)
-    val base = Dark
+object Look {
+    val THEMES = listOf("system", "light", "dark")
+    val ACCENTS = listOf(0xFF0A84FF, 0xFF5E5CE6, 0xFFBF5AF2, 0xFFFF375F, 0xFFFF453A, 0xFFFF9F0A, 0xFF30D158, 0xFF00C7BE, 0xFF8E8E93)
+    private const val FALLBACK = 0xFF0A84FF
+    var theme by androidx.compose.runtime.mutableStateOf("system")
+    var accent by androidx.compose.runtime.mutableStateOf(0L) // 0: the system's
+    private var prefs: android.content.SharedPreferences? = null
+
+    fun load(ctx: android.content.Context) {
+        if (prefs != null) return
+        val p = ctx.applicationContext.getSharedPreferences("look", android.content.Context.MODE_PRIVATE)
+        prefs = p
+        theme = p.getString("theme", "system").takeIf { it in THEMES } ?: "system"
+        accent = p.getLong("accent", 0L)
+    }
+    fun pickTheme(v: String) { theme = if (v in THEMES) v else "system"; prefs?.edit()?.putString("theme", theme)?.apply() }
+    fun pickAccent(v: Long) { accent = v; prefs?.edit()?.putLong("accent", v)?.apply() }
+
+    // The phone's accent colour, for "System".
+    fun system(ctx: android.content.Context, dark: Boolean): Color =
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            (if (dark) androidx.compose.material3.dynamicDarkColorScheme(ctx) else androidx.compose.material3.dynamicLightColorScheme(ctx)).primary
+        } else Color(FALLBACK)
+}
+
+// The app's colours, light or dark (the pages, and the home screen widgets: WidgetDraw.kt).
+internal fun paletteOf(ctx: android.content.Context, dark: Boolean): Palette {
+    Look.load(ctx)
+    val a = if (Look.accent != 0L) Color(Look.accent) else Look.system(ctx, dark)
+    val base = (if (dark) Dark else Light)
     // Plain surfaces, a touch of the accent in them (half of it grey, so a bright one doesn't colour the page): the
     // window, the page on it, its cards, and what is in a card. No gradients, no shadows.
-    val tone = androidx.compose.ui.graphics.lerp(a, Color(0xFF808080), 0.2f)
+    val tone = androidx.compose.ui.graphics.lerp(a, Color(0xFF808080), if (dark) 0.2f else 0.35f)
     val on = { c: Color, f: Float -> androidx.compose.ui.graphics.lerp(c, tone, f) }
     val up = { c: Color, f: Float -> androidx.compose.ui.graphics.lerp(c, Color.White, f) }
-    val outer = on(Color(0xFF0C0C0E), 0.045f)
-    val sheet = up(outer, 0.035f)
-    val card = up(on(sheet, 0.03f), 0.045f)
+    val outer = on(if (dark) Color(0xFF0C0C0E) else Color.White, if (dark) 0.045f else 0.11f)
+    val sheet = if (dark) up(outer, 0.035f) else on(Color.White, 0.025f)
+    val card = if (dark) up(on(sheet, 0.03f), 0.045f) else on(Color.White, 0.10f)
     return base.copy(
-        accent = a, accentSoft = a.copy(alpha = 0.28f),
+        accent = a, accentSoft = a.copy(alpha = if (dark) 0.28f else 0.16f),
         content = outer, sidebar = outer, sheet = sheet, card = card,
-        chip = up(card, 0.06f),
-        line = Color(0x14FFFFFF),
+        chip = if (dark) up(card, 0.06f) else on(Color.White, 0.19f),
+        line = if (dark) Color(0x14FFFFFF) else Color(0x0F000000),
     )
 }
 
 @Composable
 fun Theme(content: @Composable () -> Unit) {
-    val p = paletteOf()
-    val scheme = darkColorScheme().copy(
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    Look.load(ctx)
+    val dark = true
+    val p = paletteOf(ctx, dark)
+    val scheme = (if (dark) darkColorScheme() else lightColorScheme()).copy(
         primary = p.accent, onPrimary = p.onAccent, surface = p.content, background = p.content,
         onSurface = p.text, onSurfaceVariant = p.muted, outline = p.faint, surfaceContainer = p.card,
         primaryContainer = p.accentSoft, onPrimaryContainer = p.accent, secondaryContainer = p.accentSoft, onSecondaryContainer = p.accent,
@@ -150,6 +190,7 @@ object Ico {
     val link = lineIcon("link", "M8.5 11.5a3.2 3.2 0 0 0 4.5 0l2.5-2.5a3.2 3.2 0 0 0-4.5-4.5l-.8.8 M11.5 8.5a3.2 3.2 0 0 0-4.5 0L4.5 11a3.2 3.2 0 0 0 4.5 4.5l.8-.8")
     val display = lineIcon("display", "M3 4h14v9H3z M7 17h6 M10 13v4")
     val cursor = lineIcon("cursor", "M5 3l10 6-4.5 1.2L8.5 15z")
+    val terminal = lineIcon("terminal", "M2.5 4h15v12h-15z M5.5 7.5l2.5 2.5-2.5 2.5 M10 13h4")
     val keyboard = lineIcon("keyboard", "M2.5 6h15v8h-15z M5.5 9h1 M8.5 9h1 M11.5 9h1 M14.5 9h0 M6.5 11.5h7")
     val rezume = lineIcon("rezume", "M2 4.5h8v6H2z M1 12.5h10 M13.5 6.5h4.5v10h-4.5z M15.2 14.5h1.1 M3.5 16h6 M8 14.4l1.6 1.6L8 17.6")
     val apps = lineIcon("apps", "M3.5 3.5h5v5h-5z M11.5 3.5h5v5h-5z M3.5 11.5h5v5h-5z M14 11v6 M11 14h6")
@@ -160,7 +201,7 @@ object Ico {
     val flick = lineIcon("flick", "M8.5 4h8v12h-8z M2.5 7h3.5 M1.5 10h4.5 M2.5 13h3.5")
     val files = lineIcon("files", "M3 5h5l1.5 2H17v9H3z")
     val audio = lineIcon("audio", "M4 8h3l4-3v10l-4-3H4z M14 7.5c1 .8 1 4.2 0 5 M16 5.5c2.2 1.8 2.2 7.2 0 9")
-    // A gear (the computers' own, shared/ui-feed.js), not rays: those read as brightness.
+    // A gear (the computers' own, shared/ui/ui-feed.js), not rays: those read as brightness.
     val globe = lineIcon("globe", "M10 3a7 7 0 1 1 0 14a7 7 0 0 1 0-14z M3 10h14 M10 3c-3.4 3.9-3.4 10.1 0 14 M10 3c3.4 3.9 3.4 10.1 0 14")
     val general = lineIcon("general", "M16.02 8.14 L18.04 8.37 L18.04 11.63 L16.02 11.86 L15.57 12.94 L16.83 14.53 L14.53 16.83 L12.94 15.57 L11.86 16.02 L11.63 18.04 L8.37 18.04 L8.14 16.02 L7.06 15.57 L5.47 16.83 L3.17 14.53 L4.43 12.94 L3.98 11.86 L1.96 11.63 L1.96 8.37 L3.98 8.14 L4.43 7.06 L3.17 5.47 L5.47 3.17 L7.06 4.43 L8.14 3.98 L8.37 1.96 L11.63 1.96 L11.86 3.98 L12.94 4.43 L14.53 3.17 L16.83 5.47 L15.57 7.06Z M12.5 10a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0z")
     val about = lineIcon("about", "M10 2.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15z M10 9v5 M10 6.2v.1")
@@ -198,12 +239,22 @@ object Ico {
     // Clipboard and notification history: a clock with a list.
     val search = lineIcon("search", "M8.5 3.5a5 5 0 1 1 0 10a5 5 0 1 1 0-10z M12.2 12.2 16.5 16.5")
     val history = lineIcon("history", "M10 3a7 7 0 1 1-6.6 4.7 M3 3.5v4h4 M10 6.5V10l2.5 2")
+    // The viewer's bar.
+    val extend = lineIcon("extend", "M2.5 5h9v8h-9z M14 7h3.5v8H8v-2 M5 16h4")
+    val stop = lineIcon("stop", "M5.5 5.5h9v9h-9z")
+    val desktops = lineIcon("desktops", "M3 4h6v5H3z M11 4h6v5h-6z M3 11h6v5H3z M11 11h6v5h-6z")
+    val touch = lineIcon("touch", "M8 11V5.5a1.5 1.5 0 0 1 3 0V10l4 1.2a1.6 1.6 0 0 1 1 1.9l-.9 3.4a1 1 0 0 1-1 .8H9.5L5.6 13a1.3 1.3 0 0 1 2-1.7z M5.5 7a4 4 0 0 1 8 0")
+    val keys = lineIcon("keys", "M3 5.5h6v9H3z M11 5.5h6v9h-6z M4.8 11 6 8.5 7.2 11 M14 8.5v3 M12.8 10h2.4")
+    val stats = lineIcon("stats", "M4 16v-5 M8 16V7 M12 16v-7 M16 16V4")
+    val screenshot = lineIcon("screenshot", "M3 7V4h3 M14 4h3v3 M17 13v3h-3 M6 16H3v-3 M10 7.3a2.7 2.7 0 1 0 0 5.4 2.7 2.7 0 0 0 0-5.4z")
+    val rotate = lineIcon("rotate", "M15.8 7.5A6.5 6.5 0 0 0 4 8 M16.5 4v3.7h-3.7 M4.2 12.5A6.5 6.5 0 0 0 16 12 M3.5 16v-3.7h3.7")
+    val unlock = lineIcon("unlock", "M5 9h10v8H5z M7 9V6.5a3 3 0 0 1 5.8-1 M10 12v2")
     val left = lineIcon("left", "M12.5 4.5 7 10l5.5 5.5")
     val right = lineIcon("right", "M7.5 4.5 13 10l-5.5 5.5")
     val shield = lineIcon("shield", "M10 2.5l6 2.5v4.5c0 4-2.7 6.7-6 8-3.3-1.3-6-4-6-8V5z M7.5 10l2 2 3.5-3.5")
 }
 
-// The icons' pictures: a shape in its colours behind a pane of glass, as on the computers (shared/ui-icons.js). Still
+// The icons' pictures: a shape in its colours behind a pane of glass, as on the computers (shared/ui/ui-icons.js). Still
 // pictures, drawn from the same shapes, so they cost what any picture does.
 private val GLASS = mapOf(
     "overview" to R.drawable.glass_overview, "link" to R.drawable.glass_link, "call" to R.drawable.glass_call, "message" to R.drawable.glass_message,
@@ -282,11 +333,11 @@ fun NavItem(icon: ImageVector, colors: List<Color>, label: String, selected: Boo
     }
 }
 
-// New (as the computers' shared/ui-new.js): a small pill on what this version adds, until it's
+// New (as the computers' shared/ui/ui-new.js): a small pill on what this version adds, until it's
 // opened. Pages: gone once the page is shown; a feature: once it's used (NewMark.see).
 object NewMark {
     private const val KEY = "new.seen"
-    private val PAGES = setOf("Activity", "Camera") // this version's: Activity, Scan document
+    private val PAGES = setOf("Activity", "Camera", "Terminal") // this version's: Activity, Scan document, Terminal
     private val FEATURES = setOf("photo-backup")
     private fun seen(core: Core) = core.store.prefsString(KEY, "").split(',').filter { it.isNotEmpty() }.toSet()
     fun page(core: Core, name: String) = name in PAGES && name !in seen(core)
@@ -306,6 +357,34 @@ fun NewPill() {
 }
 
 // ---- page parts ----
+
+// General › Appearance: Theme (System, Light, Dark) and the accent swatches, System first.
+@Composable
+fun AppearanceCard() {
+    MacCard(tr("Appearance")) {
+        MacRow(tr("Theme"), tr("System: follows Android"), first = true) {
+            Choice(listOf("system" to tr("System"), "light" to tr("Light"), "dark" to tr("Dark")), Look.theme) { Look.pickTheme(it) }
+        }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Text(tr("Accent colour"), color = pal.text, fontSize = 15.sp)
+            Text(tr("System uses this phone’s wallpaper colours"), color = pal.muted, fontSize = 12.5.sp)
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            val sys = Look.system(ctx, isSystemInDarkTheme())
+            Row(Modifier.padding(top = 10.dp).horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                for (c in listOf(0L) + Look.ACCENTS) {
+                    val color = if (c == 0L) sys else Color(c)
+                    val on = Look.accent == c
+                    Box(
+                        Modifier.size(26.dp).clip(CircleShape)
+                            .border(BorderStroke(2.dp, if (on) color else Color.Transparent), CircleShape).padding(4.dp).clip(CircleShape)
+                            .background(if (c == 0L) Brush.sweepGradient(listOf(color, color, color.copy(alpha = 0.45f), color.copy(alpha = 0.45f))) else SolidColor(color))
+                            .clickable { Look.pickAccent(c) },
+                    )
+                }
+            }
+        }
+    }
+}
 
 // General › Language: the app's own language (I18n.kt); until one is picked, the phone's.
 @Composable
@@ -357,7 +436,7 @@ fun BackHead(title: String, onBack: () -> Unit) =
         Text(tr("{page} settings", "page" to title), color = pal.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp))
     }
 
-// ---- A feature's picture: the computers' own (shared/feature-art.js), one still of it, for a dark and a light page ----
+// ---- A feature's picture: the computers' own (shared/ui/feature-art.js), one still of it, for a dark and a light page ----
 
 private val ART = mapOf(
     "audio" to (R.drawable.art_audio_dark to R.drawable.art_audio_light), "calls" to (R.drawable.art_calls_dark to R.drawable.art_calls_light),

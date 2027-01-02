@@ -25,7 +25,7 @@
   document.documentElement.lang = LANG;
   document.documentElement.dir = LANG === 'he' || LANG === 'ar' || LANG === 'fa' ? 'rtl' : 'ltr';
   function tr(text, vars) {
-    const s = (MESSAGES[text] || text.replace(/^[^|]*\|/, '')).replace(/\bTwinDesk\b/g, 'Ecosystem');
+    const s = MESSAGES[text] || text.replace(/^[^|]*\|/, '');
     return vars ? s.replace(/\{(\w+)\}/g, (x, k) => (k in vars ? String(vars[k]) : x)) : s;
   }
   // A sentence with elements in it (a link, a name in bold): its parts, in this language's order.
@@ -319,18 +319,21 @@
 
   // ---------------------------------------------------------------- the look
   const wideQ = matchMedia('(min-width: 760px)');
-  const isDark = () => true;
+  const darkQ = matchMedia('(prefers-color-scheme: dark)');
+  const isDark = () => prefs.theme === 'dark' || (prefs.theme !== 'light' && darkQ.matches);
   const logo = () => '/icon.png';
+  const ACCENTS = ['#0a84ff', '#5e5ce6', '#bf5af2', '#ff375f', '#ff453a', '#ff9f0a', '#30d158', '#00c7be', '#8e8e93'];
   function applyLook() {
     const h = document.documentElement;
     h.classList.toggle('dark', isDark());
-    h.classList.toggle('solid', true);
+    h.classList.toggle('solid', !!prefs.solid);
     h.classList.remove('mac');
-    h.style.setProperty('--accent', '#12ddf6');
+    h.style.setProperty('--accent', prefs.accent || '#0a84ff');
     const m = $('theme-color');
     if (m) requestAnimationFrame(() => { m.content = getComputedStyle(h).backgroundColor; });
     for (const img of document.querySelectorAll('img.logo')) img.src = logo();
   }
+  darkQ.addEventListener('change', () => { applyLook(); });
 
   // ---------------------------------------------------------------- the address: pairing, upgrade
   const hashParams = () => new URLSearchParams(location.hash.slice(1));
@@ -447,6 +450,7 @@
     else if (stored.creds && stored.creds.id) S.creds = stored.creds;
     S.pc = stored.pc || null;
     S.pairCode = (h.get('pair') || '').replace(/\D/g, '').slice(0, 6);
+    if (h.get('go') === 'screen') S.toScreen = true; // Share screen › Share to a browser: the screen opens at once
     S.pairQk = (h.get('qk') || '').replace(/[^0-9a-f]/g, '').slice(0, 64); // the QR code's key with it
   }
 
@@ -614,7 +618,7 @@
         S.link = m.link || '';
         S.conn = 'online';
         keepCreds();
-        toast(tr('Paired with {name}', { name: m.pc.name }));
+        if (!S.toScreen) toast(tr('Paired with {name}', { name: m.pc.name }));
         haptic();
         frame();
         go('overview');
@@ -628,10 +632,13 @@
         keepCreds();
         frame();
         break;
-      case 'unknown': return dropCreds(tr('This device is no longer paired with the computer. Pair again to reconnect.'));
+      case 'unknown':
+        if (S.toScreen && S.pairCode) { S.creds = null; return pair(S.pairCode); } // removed on the computer once: the code it scanned lets it in again
+        return dropCreds(tr('This device is no longer paired with the computer. Pair again to reconnect.'));
       case 'forgotten': return dropCreds(tr('This device was removed on the computer.'));
       case 'disconnected': S.paused = 'computer'; break;
       case 'bad-code':
+        straight();
         S.pairErr = m.why === 'off' ? tr('TwinDesk Web is turned off on that computer.') : m.wait ? tr('Too many attempts. Try again in {seconds} seconds.', { seconds: m.wait }) : tr('Incorrect code. Check the code in TwinDesk › TwinDesk Web on the computer.');
         renderPage();
         break;
@@ -737,6 +744,7 @@
       syncPush();
       takeShared();
       setTimeout(probeCable, 500);
+      if (S.toScreen) { straight(); pendingGo = null; openViewer(); }
       if (pendingGo) { const g = pendingGo; pendingGo = null; goTo(g); }
       paintMedia();
     }
@@ -822,7 +830,7 @@
     const who = el('span');
     const e = el('div', { class: 'identity' }, [
       el('img', { class: 'logo', src: logo(), alt: '' }),
-      el('div', { style: 'min-width:0' }, [el('div', { class: 'name', text: 'Ecosystem' }), el('div', { class: 'who' }, [dot, who])]),
+      el('div', { style: 'min-width:0' }, [el('div', { class: 'name', text: 'TwinDesk' }), el('div', { class: 'who' }, [dot, who])]),
     ]);
     e.update = () => {
       dot.className = `dot${online() ? ' good' : S.conn === 'connecting' || S.conn === 'boot' ? ' warn' : ''}`;
@@ -1008,7 +1016,7 @@
   const KIT = {
     el, btn, seg, sw, row, card, tile, icon, toast, haptic: () => haptic(), send, pcName, online, tr, copyText, prefs, needOnline: () => needOnline(),
     lang: LANG, mobile: ME.mobile, model: ME.model, rtl: document.documentElement.dir === 'rtl',
-    color: (id) => PAGE[id].c, accent: () => '#12ddf6', media: () => S.media, pcId: () => (S.pc && S.pc.id) || '',
+    color: (id) => PAGE[id].c, accent: () => prefs.accent || '#0a84ff', media: () => S.media, pcId: () => (S.pc && S.pc.id) || '',
     offerCopy: (t) => offerCopy(t), freeScreen: () => closeOverlay(),
   };
   const script = (src) => new Promise((ok, no) => document.head.append(el('script', { src, onload: ok, onerror: () => no(new Error(src)) })));
@@ -1112,6 +1120,7 @@
       if (host && host !== here && u.host !== location.host) return location.assign(u.href); // another computer
       S.pairCode = code;
       S.pairQk = (h.get('qk') || '').replace(/[^0-9a-f]/g, '').slice(0, 64);
+      if (h.get('go') === 'screen') S.toScreen = true;
       input.value = code;
       paint();
       submit();
@@ -1128,7 +1137,7 @@
     ];
     const promo = el('div', { class: 'promo' }, [
       el('img', { class: 'logo', src: logo(), alt: '' }),
-      el('h1', { text: 'Ecosystem' }),
+      el('h1', { text: 'TwinDesk' }),
       el('p', { text: tr('Your computers and phone, working as one: screen, files, clipboard and input, shared across devices. Free and open source.') }),
     ]);
     const connect = card(tr('Connect to a computer'), [el('div', { class: 'pair-box' }, [serve, installBox, boxes, goBtn, scanBtn, err,
@@ -1154,13 +1163,13 @@
   // the app then opens with this pairing code (the manifest's start_url). Elsewhere the installed app
   // shares the browser's storage: Install is offered, pairing goes on either way.
   const HOLD_KEY = 'twindesk.web.pairHere';
-  const holdForInstall = () => ME.apple && !STANDALONE && !S.creds && sessionStorage.getItem(HOLD_KEY) !== '1';
+  const holdForInstall = () => !S.toScreen && ME.apple && !STANDALONE && !S.creds && sessionStorage.getItem(HOLD_KEY) !== '1';
   function pendingFrag() {
     const h = new URLSearchParams();
     if (S.pairCode) h.set('pair', S.pairCode);
     if (S.pairCode && S.pairQk) h.set('qk', S.pairQk);
     const q = hashParams();
-    for (const k of ['h', 'p', 'hop']) if (q.get(k)) h.set(k, q.get(k));
+    for (const k of ['h', 'p', 'hop', 'go']) if (q.get(k)) h.set(k, q.get(k));
     return h.toString();
   }
   // Paired on the plain page: the dashboard offers the secure one (the steps are on Connection).
@@ -1773,7 +1782,7 @@
       A.push({ g: tr('Actions'), icon: 'link', c: PAGE.files.c, name: tr('Disconnect'), sub: pcName(), words: 'disconnect', run: () => disconnectHere() });
     }
     return [...P,
-      s('general', tr('Language')), s('general', tr('Device name')),
+      s('general', tr('Language')), s('general', tr('Theme')), s('general', tr('Accent color')), s('general', tr('Device name')),
       s('connection', tr('Security')), s('connection', tr('Addresses')), s('connection', ME.apple ? tr('Add to Home Screen') : tr('Install as an app')),
       s('clipboard', tr('History')), s('notifications', tr('Lock screen alerts')), s('sound', tr('Microphone')), s('sound', tr('Computer audio')),
       ...A];
@@ -2854,6 +2863,9 @@
   BUILD.general = (page) => {
     const nameIn = el('input', { class: 'field', style: 'width:200px;text-align:right;padding:9px 12px;font-size:15px', placeholder: ME.model });
     nameIn.onchange = () => { const o = load(); o.name = nameIn.value.trim(); save(o); send({ t: 'rename', name: o.name || ME.model }); toast(tr('Name updated')); renderTop(); };
+    const look = () => { savePrefs(); applyLook(); frame(); };
+    const themeSeg = seg([['system', tr('System')], ['light', tr('Light')], ['dark', tr('Dark')]], () => prefs.theme, (v) => { prefs.theme = v; look(); });
+    const sw8 = el('div', { class: 'swatches' }, ACCENTS.map((c) => el('button', { type: 'button', 'aria-label': c, style: `background:${c}`, class: prefs.accent === c ? 'on' : '', onclick: () => { prefs.accent = c; look(); } })));
     const hd = head(tr('General'));
     const nameRow = row(tr('Device name'), '', [nameIn]);
     // The language: kept in this browser (pick.js reads it before the page), and the page opens again in it.
@@ -2865,6 +2877,7 @@
     page.append(
       hd,
       langs,
+      card(tr('Appearance'), [row(tr('Theme'), '', [themeSeg]), row(tr('Accent color'), '', [sw8, seg([[false, tr('Gradient')], [true, tr('Solid')]], () => !!prefs.solid, (v) => { prefs.solid = v; look(); })])]),
       card(tr('This device'), [nameRow]),
     );
     return () => {
@@ -2904,13 +2917,16 @@
     page.append(
       el('div', { class: 'promo about-hero', style: 'padding-top:6px' }, [
         el('img', { class: 'logo', src: logo(), alt: '' }),
-        el('h1', { text: 'Ecosystem' }),
+        el('h1', { text: 'TwinDesk' }),
         ver,
         el('p', { class: 'muted', text: tr('Use your computers and phones together: screens, files, clipboard and input.') }),
-        el('p', { class: 'about-by', text: 'by Palash Goswami' }),
+        el('p', { class: 'about-by', text: tr('by inukaasith') }),
       ]),
       card(tr('Made by'), [
-        row('Palash Goswami', 'Ecosystem'),
+        row('Inuka Asith', tr('Designed and built TwinDesk · inukaasith.com'), [chev()], go('https://inukaasith.com')),
+        row(tr('Source code'), 'github.com/InukaAsith/TwinDesk', [chev()], go('https://github.com/InukaAsith/TwinDesk')),
+        row(tr('All releases'), tr('Downloads for macOS, Windows, Linux, Android and iPhone'), [chev()], go('https://github.com/InukaAsith/TwinDesk/releases')),
+        row(tr('Report a problem'), tr('Issues on GitHub'), [chev()], go('https://github.com/InukaAsith/TwinDesk/issues')),
       ]),
       card(tr('This device'), [devName, devModel, devSys, devBrowser, devScreen]),
       card(tr('This app'), [
@@ -2918,7 +2934,8 @@
         appVer, appFrom, appConn, appMode,
       ]),
       card(tr('Licence'), [
-        row(tr('GNU General Public License v3'), tr('Free and open source. Copyright © 2026 inukaasith'), [chev()], go('https://www.gnu.org/licenses/gpl-3.0.html')),
+        row(tr('GNU General Public License v3'), tr('Free and open source. Copyright © 2026 inukaasith'), [chev()], go('https://github.com/InukaAsith/TwinDesk/blob/main/LICENSE')),
+        row(tr('Crafted with ☕ and ❤️ in Sri Lanka 🇱🇰'), ''),
       ]),
       downloads(),
     );
@@ -3255,8 +3272,8 @@
     const opts = { body: m.body || '', tag: m.tag, icon: '/icon.png', badge: '/icon.png', data: { go: m.go || '' } };
     try {
       const reg = swReg || (navigator.serviceWorker && (await navigator.serviceWorker.getRegistration()));
-      if (reg) return void reg.showNotification(m.title || 'Ecosystem', opts);
-      const n = new Notification(m.title || 'Ecosystem', opts);
+      if (reg) return void reg.showNotification(m.title || 'TwinDesk', opts);
+      const n = new Notification(m.title || 'TwinDesk', opts);
       n.onclick = () => { window.focus(); if (m.go) goTo(m.go); n.close(); };
     } catch (_) {}
   }
@@ -3306,7 +3323,7 @@
     if (m.t === 'stream.stop') { if (lpc) lpc.close(); lpc = null; return; }
     if (m.t === 'rtc.offer') {
       if (lpc) lpc.close();
-      const pc = new RTCPeerConnection({ iceServers: [] });
+      const pc = new RTCPeerConnection(m.ice || { iceServers: [] }); // m.ice: the computer's relay, over Tailscale
       lpc = pc;
       lpending = [];
       pc.ontrack = (e) => { laudio.srcObject = new MediaStream([e.track]); laudio.play().catch(() => toast(tr('Tap the audio switch again to start playback'))); };
@@ -3482,16 +3499,31 @@
     refresh('sound');
   }
 
+  // Share to a browser's code (#…&go=screen): nothing but the screen, from the scan on. This covers the page until the screen
+  // is there, or until it's known that it won't come by itself.
+  let opening = null;
+  function straight() {
+    S.toScreen = false;
+    if (opening) opening.remove();
+    opening = null;
+  }
+  function coverUp() {
+    opening = el('div', { class: 'opening', role: 'status' }, [el('i', { class: 'opening-spin' }), el('span', { text: tr('Opening the screen…') })]);
+    document.body.append(opening);
+    setTimeout(() => { if (opening) straight(); }, 15000);
+  }
+
   // ---------------------------------------------------------------- start
   (async () => {
     applyLook();
     adoptCreds();
+    if (S.toScreen) coverUp();
     if (query.get('go')) pendingGo = query.get('go');
     frame();
     // The better address is looked for alongside: the page connects at once, and moves when one answers
     // (an untrusted certificate makes the secure page's probe wait out its time).
     let moving = false;
-    upgrade().then((m) => { moving = m; }).catch(() => {});
+    if (!S.toScreen) upgrade().then((m) => { moving = m; }).catch(() => {});
     await new Promise((r) => setTimeout(r, 0));
     if (moving) return;
     loadPeers();

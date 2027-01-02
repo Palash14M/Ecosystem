@@ -1,12 +1,12 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // Cursor tab: share the pointer across the screen edge. Two direction cards, the
-// crossing map (shared/kvm-map-ui.js: drag the other computer where it is; either side can change it)
+// crossing map (shared/ui/kvm-map-ui.js: drag the other computer where it is; either side can change it)
 // and the live state below. Behaviour: kvm.js and windows-helper.
 'use strict';
 
 UI.tab({
   id: 'cursor',
-  for: ['computer', 'android', 'tv'], // iOS takes no mouse or keyboard from an app (shared/ui-kinds.js)
+  for: ['computer', 'android', 'tv'], // iOS takes no mouse or keyboard from an app (shared/ui/ui-kinds.js)
   order: 20,
   title: 'Mouse',
   color: 'linear-gradient(#ffb340, #ff9500)',
@@ -18,7 +18,7 @@ UI.tab({
   badge: (s) => (s.kvm.mouse && s.kvm.linked && !s.kvmState.paused ? 'on' : ''),
   build(body) {
     const { el, api } = UI;
-    const portals = typeof CursorPortalsUI !== "undefined" ? CursorPortalsUI.create() : null; // Cursor portals (shared/ui-cursor-portals.js)
+    const portals = typeof CursorPortalsUI !== "undefined" ? CursorPortalsUI.create() : null; // Cursor portals (shared/ui/ui-cursor-portals.js)
     const t = (...args) => I18n.t(...args);
     const set = (partial) => api.setKvm(partial);
     // kvm.layout says where the PC is seen from the Mac; the Mac is on the opposite side of the PC.
@@ -61,6 +61,8 @@ UI.tab({
     const viaCard = UI.card(t('Phone'), [viaRow]);
     const crossing = UI.crossingOptions(false); // hold a key to cross, the emergency return
     const resistance = UI.slider({ min: 0, max: 400, step: 10, format: (v) => (v ? v + ' px' : t('None')) }, (v) => set({ resistancePx: v }));
+    const flicks = UI.switch((v) => set({ stopFlicks: v }), { label: t('Stop quick flicks') }); // TwinDesk 4
+    const flicksRow = UI.row(t('Stop quick flicks'), t('A quick flick to the edge stops there. Keep pushing for a moment to cross'), [flicks]);
     const crossCooldown = UI.slider({ min: 0, max: 500, step: 10, format: (v) => (v ? v + ' ms' : t('None')) }, (v) => set({ crossCooldownMs: v }));
     const arrivalGuard = UI.slider({ min: 0, max: 500, step: 10, format: (v) => (v ? v + ' ms' : t('None')) }, (v) => set({ arrivalGuardMs: v }));
     const pair = UI.dirCards(
@@ -70,6 +72,7 @@ UI.tab({
       ] },
       { on: { get: (s) => s.kvm.driveOther, set: (v) => set({ driveOther: v }) }, label: t('Use {me}’s mouse and keyboard on {name}'), hint: t('Push the pointer past the edge'), rows: [
         UI.row(t('Edge resistance'), t('Push a little further to cross'), [resistance]),
+        flicksRow,
         UI.row(t('Crossing cooldown'), t('After you arrive, wait this long before crossing back out the same edge (0 = off)'), [crossCooldown]),
         UI.row(t('Arrival guard'), t('Ignore accidental flicks off the edge you just came through (0 = off)'), [arrivalGuard]),
         crossing.modRow,
@@ -130,6 +133,8 @@ UI.tab({
       crossAnim.set(k.crossAnim !== false);
       crossAnimRow.hidden = !!(s.session && s.session.type === 'wayland'); // Wayland: no app may draw there
       resistance.set(k.resistancePx);
+      flicksRow.hidden = k.stopFlicks === undefined; // today's app doesn't have it
+      flicks.set(k.stopFlicks === true);
       crossCooldown.set(k.crossCooldownMs);
       arrivalGuard.set(k.arrivalGuardMs);
       ble.set(k.ble !== false);

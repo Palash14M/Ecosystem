@@ -62,10 +62,16 @@ UI.tab({
     // Frame rate: the monitor's refresh rate unless capped (pcscreen.js; a change starts a new session).
     const frameRate = UI.select([
       { value: 0, label: t('Match the display') },
+      { value: 120, label: t('120 fps') },
       { value: 60, label: t('60 fps') },
       { value: 30, label: t('30 fps, lighter') },
     ], (v) => set({ fps: Number(v) }));
     const codecRow = UI.codecRow((v) => set({ codec: v })); // Encoder (shared/screencodec.js)
+    const wayRow = UI.wayRow((v) => set({ webrtc: v })); // TdStream or WebRTC (TwinDesk 4)
+    const soundQuality = UI.select([{ value: 0, label: t('Automatic') }, ...[64, 96, 128, 192].map((v) => ({ value: v, label: v + ' kbps' }))], (v) => set({ soundKbps: Number(v) }));
+    const soundQualityRow = UI.row(t('Sound quality'), t('Automatic is 128 kbps, and less while the network is slow.'), [soundQuality]); // TwinDesk 4
+    const colors = UI.select([{ value: '', label: t('Normal') }, { value: 'full', label: t('Full, sharper text') }], (v) => set({ colors: v }));
+    const colorsRow = UI.row(t('Colour'), t('Full keeps coloured text sharp where the other computer can show it. It takes more of both computers.'), [colors]); // TwinDesk 4
     const sound = UI.switch((v) => set({ sound: v }), { label: t('Include sound') });
     const input = UI.switch((v) => set({ input: v }), { label: t('Receive input') });
     const inputRow = UI.row(t('Receive input'), '', [input], { literal: true }); // "Receive input from Mac" / "from PC2"
@@ -133,7 +139,7 @@ UI.tab({
         targetsBox.append(UI.row(target.name, t(target.error || ''), [seg, sel], { literal: true }));
       }
     };
-    // Multi-device: the sharing map (shared/ui-sharemap.js), drag a screen onto a device.
+    // Multi-device: the sharing map (shared/ui/ui-sharemap.js), drag a screen onto a device.
     const shareMap = window.ShareMap ? ShareMap.create({ assign: (id, c) => api.setPcScreenTarget(id, c), main: {
         // The main card: Mirror or Extend for a device that opens this screen itself (only while it's shared),
         // Mirror's monitor, Extend's size.
@@ -144,18 +150,22 @@ UI.tab({
     const screens = UI.card(t('Displays'), [map, targetsBox]);
 
     const screenCard = UI.card(t('Screen'), [UI.row(t('Mode'), '', [mode]), monitorRow, extendRow]); // the map's main card is the same, so hidden with the map
+    const web = UI.webShare && UI.webShare.card(), tail = UI.webShare && UI.webShare.tailscale(); // in a browser, one QR code
     body.append(
       UI.groupedSections([
-        { id: 'screens', title: t('Screens'), cards: [...(shareMap ? [shareMap.el] : []), screens, screenCard, kdeCard, note] },
-        { id: 'quality', title: t('Quality'), cards: [UI.card(t('Quality'), [UI.row(t('Resolution'), '', [streamSize]), UI.row(t('Quality'), '', [quality]), UI.row(t('Frame rate'), '', [frameRate]), paceRow, codecRow], { cls: 'keep-on' })] },
-        { id: 'sound', title: t('Sound and control'), cards: [UI.card(t('Sound and control'), [UI.row(t('Include sound'), '', [sound]), inputRow, multitouchRow], { cls: 'keep-on' }), UI.card(t('Remote'), [remoteRow, stopOnDropRow], { cls: 'keep-on' })] },
-        { id: 'stats', title: t('Statistics'), cards: [details] },
+        { id: 'screens', title: t('Screens'), cards: [web && web.el, ...(shareMap ? [shareMap.el] : []), screens, screenCard, kdeCard, note] },
+        { id: 'quality', title: t('Quality'), cards: [UI.card(t('Quality'), [UI.row(t('Resolution'), '', [streamSize]), UI.row(t('Quality'), '', [quality]), UI.row(t('Frame rate'), '', [frameRate]), paceRow, wayRow, codecRow, colorsRow, soundQualityRow], { cls: 'keep-on' })] },
+        { id: 'sound', title: t('Sound and control'), cards: [UI.card(t('Sound and control'), [UI.row(t('Include sound'), '', [sound]), inputRow, multitouchRow], { cls: 'keep-on' }), UI.card(t('Remote'), [remoteRow, stopOnDropRow], { cls: 'keep-on' }), UI.padShortcut && UI.padShortcut()] },
+        ...(tail ? [{ id: 'tailscale', title: t('Tailscale'), cards: tail.cards }] : []),
+        { id: 'stats', title: t('Statistics'), cards: [UI.untitled(details)] },
         // The display driver last: installed once, rarely touched.
         { id: 'driver', title: t('Display driver'), cards: [driverCard] },
       ]),
     );
 
     return (s) => {
+      if (web) web.update(s);
+      if (tail) tail.update(s);
       const p = s.pcScreen;
       const connected = s.link.state === 'connected';
       screens.hidden = !(p.displays && p.displays.length);
@@ -195,7 +205,12 @@ UI.tab({
       quality.set(p.mbps);
       frameRate.set(p.fps || 0);
       paceRow.render(s);
-      codecRow.render(p.codec);
+      wayRow.render(p.webrtc, p.ways);
+      soundQuality.set(p.soundKbps || 0);
+      soundQualityRow.hidden = !p.ways || p.webrtc;
+      colors.set(p.colors || '');
+      colorsRow.hidden = !p.ways || p.webrtc;
+      codecRow.render(p.codec, p.ways);
       sound.set(p.sound);
       input.set(p.input);
       multitouch.set(p.multitouch === true);

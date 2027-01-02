@@ -161,7 +161,7 @@ class FlickIn(core: Core) : Feature(core) {
             PixelFormat.TRANSLUCENT,
         ).apply {
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-            title = "TwinDesk flick"
+            title = "Ecosystem flick"
             if (service == null) alpha = 0.79f
         }
         val m = host.getSystemService(Context.WINDOW_SERVICE) as WindowManager

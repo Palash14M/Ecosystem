@@ -26,6 +26,7 @@ struct TwinDeskApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var delegate
     @Environment(\.scenePhase) private var phase
     @StateObject private var core = Core.shared
+    @AppStorage("appearance") private var appearance = Appearance.system.rawValue
     // General › Language: the whole window is drawn again in the new language.
     @StateObject private var i18n = I18n.shared
 
@@ -36,7 +37,7 @@ struct TwinDeskApp: App {
                 .environment(\.layoutDirection, i18n.isRtl ? .rightToLeft : .leftToRight)
                 .environmentObject(core)
                 .onOpenURL { core.openURL($0) }
-                .preferredColorScheme(.dark)
+                .preferredColorScheme((Appearance(rawValue: appearance) ?? .system).scheme)
         }
         .onChange(of: phase) { p in
             switch p {

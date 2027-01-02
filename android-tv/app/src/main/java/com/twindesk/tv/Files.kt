@@ -103,7 +103,7 @@ class Files(private val tv: Tv) {
         val size = m.optLong("size", -1)
         if (size < 0 || size > Proto.FILE_MAX_BYTES) return refuse(id, "too_big")
         if (Build.VERSION.SDK_INT < 29 && tv.ctx.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            note("Open Ecosystem and allow storage to receive files")
+            note("Open TwinDesk TV and allow storage to receive files")
             return refuse(id, "not_allowed")
         }
         val batchId = (if (drop == "drag") m.optString("drag") else m.optString("batch")).ifEmpty { id }
@@ -117,7 +117,7 @@ class Files(private val tv: Tv) {
                 val values = ContentValues().apply {
                     put(MediaStore.Downloads.DISPLAY_NAME, name)
                     put(MediaStore.Downloads.MIME_TYPE, mimeOf(name))
-                    put(MediaStore.Downloads.RELATIVE_PATH, (listOf("Download", "Ecosystem") + rel.dropLast(1)).joinToString("/") + "/")
+                    put(MediaStore.Downloads.RELATIVE_PATH, (listOf("Download", "TwinDesk") + rel.dropLast(1)).joinToString("/") + "/")
                     put(MediaStore.Downloads.IS_PENDING, 1)
                 }
                 val uri = tv.ctx.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: throw IOException("no space")
@@ -125,7 +125,7 @@ class Files(private val tv: Tv) {
             } else {
                 // Android 8 and 9: the folder itself, with the storage permission (asked for in MainActivity).
                 @Suppress("DEPRECATION")
-                val dir = java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), (listOf("Ecosystem") + rel.dropLast(1)).joinToString("/"))
+                val dir = java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), (listOf("TwinDesk") + rel.dropLast(1)).joinToString("/"))
                 dir.mkdirs()
                 var file = java.io.File(dir, name)
                 var i = 2

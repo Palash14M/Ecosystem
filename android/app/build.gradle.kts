@@ -3,6 +3,9 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// -Ppreview: Ecosystem 4's preview, an app of its own beside an installed Ecosystem (docs/shell.md).
+val preview = providers.gradleProperty("preview").isPresent
+
 android {
     namespace = "com.twindesk.android"
     compileSdk = 37
@@ -10,8 +13,18 @@ android {
         applicationId = "com.twindesk.android"
         minSdk = 29 // Android 10: wireless debugging needs 11, everything else works from 10
         targetSdk = 36
-        versionCode = 30607
-        versionName = "3.6.6"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        versionCode = 40000
+        versionName = "4.0.0"
+        providers.gradleProperty("appVersion").orNull?.let { v -> // -PappVersion=4.0.0
+            versionName = v
+            versionCode = v.split('.').let { it[0].toInt() * 10000 + it[1].toInt() * 100 + it[2].toInt() }
+        }
+        manifestPlaceholders["appLabel"] = if (preview) "Ecosystem 4 Preview" else "Ecosystem"
+        if (preview) {
+            applicationIdSuffix = ".preview"
+            versionNameSuffix = "-preview"
+        }
     }
     // Two builds of the same app (same id and signature, so one installs over the other):
     //   standard — what people download: no notification access, SMS or Accessibility service, which
@@ -32,7 +45,7 @@ android {
             dimension = "dist"
             buildConfigField("boolean", "NOTIF_LISTENER", "true")
             buildConfigField("boolean", "ACCESSIBILITY", "true")
-            buildConfigField("boolean", "UPDATER", "true")
+            buildConfigField("boolean", "UPDATER", (!preview).toString()) // the preview isn't replaced by a release
         }
         create("fdroid") {
             dimension = "dist"
@@ -42,6 +55,7 @@ android {
         }
     }
     sourceSets {
+        if (preview) getByName("full").res.srcDir("src/preview/res") // shortcuts.xml names the app
         // Google's code scanner (src/gms) in the GitHub builds; without it in F-Droid's (src/fdroid).
         getByName("standard").kotlin.srcDir("src/gms/java")
         getByName("full").kotlin.srcDir("src/gms/java")
@@ -50,11 +64,28 @@ android {
         getByName("standard").kotlin.srcDir("src/noshizuku/java")
         getByName("fdroid").kotlin.srcDir("src/noshizuku/java")
     }
+    // The same key wherever it's built, so that one preview goes over the last. In the open on purpose: it signs nothing else.
+    if (preview) signingConfigs.getByName("debug") {
+        storeFile = rootProject.file("preview.keystore")
+        storePassword = "android"
+        keyAlias = "preview"
+        keyPassword = "android"
+    }
     buildTypes {
         release {
             isMinifyEnabled = false
             // Sideloaded from GitHub releases: signed with this machine's debug key until a release key exists.
             signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+    // TdStream's viewer (TdPicture.kt), for the processors core/screen/android/build-rust.sh was run for. None: WebRTC only.
+    val rust = mapOf("arm64-v8a" to "aarch64-linux-android", "armeabi-v7a" to "armv7-linux-androideabi", "x86_64" to "x86_64-linux-android")
+        .filterValues { rootProject.file("../core/tdstream/target/$it/release/libtdstream.a").exists() }.keys
+    if (rust.isNotEmpty()) {
+        externalNativeBuild { cmake { path = rootProject.file("../core/screen/android/CMakeLists.txt") } }
+        defaultConfig {
+            ndk { abiFilters += rust }
+            externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_static" } }
         }
     }
     // The synced folders' tests (SyncJsTest) run OkHttp, whose log calls then do nothing.
@@ -73,6 +104,8 @@ android {
 }
 
 dependencies {
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303") // Android's own, for tests on the PC (SyncIndex.kt)
     implementation(platform("androidx.compose:compose-bom:2026.09.00"))

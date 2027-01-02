@@ -108,7 +108,7 @@ private let trVar = try! NSRegularExpression(pattern: "\\{(\\w+)\\}")
 // The text in this iPhone's language. {name} parts are filled once, so braces in a device's name
 // stay as they are.
 func tr(_ text: String, _ vars: [String: Any] = [:]) -> String {
-    let s = I18n.shared.text(text).replacingOccurrences(of: "TwinDesk", with: "Ecosystem").replacingOccurrences(of: "Ecosystem Microphone", with: "TwinDesk Microphone")
+    let s = I18n.shared.text(text)
     if vars.isEmpty { return s }
     let ns = s as NSString
     var out = ""

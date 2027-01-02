@@ -16,14 +16,19 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const builder = require('electron-builder');
+const builder = process.argv.includes('native') ? null : require('electron-builder');
 const { fetchAdb } = require('../scripts/fetch-adb');
 
 const WIN = path.join(__dirname, '..');
 const ROOT = path.join(WIN, '..');
 const STAGE = path.join(WIN, 'dist', 'stage');
 const pkg = require(path.join(WIN, 'package.json'));
-const electronVersion = require(path.join(WIN, 'node_modules', 'electron', 'package.json')).version;
+// `release`: TwinDesk 4 as the installer everybody gets: this app with the native window and engine in place of Electron and
+// Node.js, in the same installer (the same id, folder and rules), so it goes over the one that's installed.
+// The programs are x64, on ARM too (Windows 11 runs them); what loads into Windows itself is there for both.
+const RELEASE = process.argv.includes('release');
+const VERSION = process.env.TWINDESK_VERSION || pkg.version;
+const electronVersion = process.argv.includes('native') || RELEASE ? '' : require(path.join(WIN, 'node_modules', 'electron', 'package.json')).version;
 
 // The Full KVM build (docs/full-kvm.md, TWINDESK_EDITION=full-kvm): windows/fullkvm and shared/fullkvm
 // (the service, its agent and the tab); the normal installers have none of it, and the
@@ -31,9 +36,12 @@ const electronVersion = require(path.join(WIN, 'node_modules', 'electron', 'pack
 const FULL_KVM = process.env.TWINDESK_EDITION === 'full-kvm';
 const SKIP = new Set(['node_modules', 'dist', 'installer', 'docker', 'test', 'package-lock.json', ...(FULL_KVM ? ['service', 'build.cmd'] : ['fullkvm'])]); // tests (mesh/test) stay out of the package
 const STORE = process.argv.includes('store');
-const PORTABLE = process.argv.includes('portable');
-if (PORTABLE && (FULL_KVM || STORE)) throw new Error('TwinDesk Portable is the normal build only (no Full KVM, no Store)');
-const ARGS = process.argv.slice(2).filter((a) => a !== 'store' && a !== 'portable');
+const PORTABLE = process.argv.includes('portable') || process.argv.includes('native'); // native: no packages to install either
+if (PORTABLE && (FULL_KVM || STORE)) throw new Error('Ecosystem Portable is the normal build only (no Full KVM, no Store)');
+// `native`: TwinDesk 4's preview, a folder: this app under the native shell (core/shell/build-windows.cmd) and Node.js in
+// place of Electron, with settings and ports of its own. x64 only.
+const NATIVE = process.argv.includes('native');
+const ARGS = process.argv.slice(2).filter((a) => a !== 'store' && a !== 'portable' && a !== 'native' && a !== 'release');
 const ARCHS = ARGS.length ? ARGS : ['x64'];
 // Partner Center › TwinDesk › Product identity.
 const STORE_ID = { identityName: 'InukaAsith.TwinDesk', publisher: 'CN=C369DC02-ED00-44E8-B6A6-C553635C0E0D', publisherDisplayName: 'Inuka Asith' };
@@ -81,7 +89,7 @@ async function main() {
   copy(WIN, path.join(STAGE, 'windows'), (name) => !SKIP.has(name));
   // Every shared module (a list missed new ones: the app then failed on its first require), and the
   // pages' styles and the call window (phonehub.css, callpop.html).
-  copy(path.join(ROOT, 'shared'), path.join(STAGE, 'shared'), (name) => name === 'lang' || name === 'gi' || name === 'web' || name === 'airplay' || name === 'playfair.wasm' || /\.webp$/.test(name) || (FULL_KVM && name === 'fullkvm') || /\.(js|css|html)$/.test(name)); // airplay: the AirPlay receiver
+  copy(path.join(ROOT, 'shared'), path.join(STAGE, 'shared'), (name) => name === 'ui' || name === 'lang' || name === 'gi' || name === 'web' || name === 'airplay' || name === 'playfair.wasm' || /\.webp$/.test(name) || (FULL_KVM && name === 'fullkvm') || /\.(js|css|html)$/.test(name)); // airplay: the AirPlay receiver
   if (FULL_KVM) {
     for (const f of [path.join('windows-helper', 'bin', 'macshare-winhelper-agent.exe'), path.join('windows', 'fullkvm', 'bin', 'twindesk-fullkvm.exe')]) {
       if (!fs.existsSync(path.join(ROOT, f))) throw new Error('The Full KVM build needs ' + f + ' (windows-helper\\build.cmd with TWINDESK_EDITION=full-kvm, on Windows)');
@@ -133,7 +141,7 @@ async function main() {
     for (const f of [`twindesk-shell-${a}.dll`, `twindesk-shell-${a}.msix`]) {
       const from = path.join(ROOT, 'windows-helper', 'bin', f);
       if (fs.existsSync(from)) copy(from, path.join(STAGE, 'windows-helper', 'bin', f));
-      else console.log('note: no windows-helper/bin/' + f + ' — on Windows 11 TwinDesk stays under Show more options there (build the helper with Visual Studio’s C++ tools)');
+      else console.log('note: no windows-helper/bin/' + f + ' — on Windows 11 Ecosystem stays under Show more options there (build the helper with Visual Studio’s C++ tools)');
     }
   }
   // Camera › Virtual camera (vcam.js): its media source for each Windows architecture and the .exe
@@ -143,7 +151,7 @@ async function main() {
     if (fs.existsSync(from)) copy(from, path.join(STAGE, 'windows-helper', 'bin', f));
     else console.log('note: no windows-helper/bin/' + f + ' — no virtual camera there (build the helper with Visual Studio’s C++ tools)');
   }
-  // The input lane in the helper (native/tdfast, Lane.cs): tdfast.dll for each Windows architecture
+  // The input lane in the helper (core/tdfast, Lane.cs): tdfast.dll for each Windows architecture
   // (Lane.cs loads its own); without it the helper says so and Node keeps its own lane.
   for (const a of ['x64', 'arm64']) {
     const from = path.join(ROOT, 'windows-helper', 'bin', a, 'tdfast.dll');
@@ -151,6 +159,9 @@ async function main() {
     else console.log('note: no windows-helper/bin/' + a + '/tdfast.dll — the input lane stays in Node there (build the helper with cargo)');
   }
   // Remote › Real gamepad (gamepad.js): the Xbox 360 controller's feeder, likewise C++.
+  // The pointer back if the helper ends with it hidden (windows-helper/guard): without it the helper does that itself.
+  const guard = path.join(ROOT, 'windows-helper', 'bin', 'twindesk-cursor.exe');
+  if (fs.existsSync(guard)) copy(guard, path.join(STAGE, 'windows-helper', 'bin', 'twindesk-cursor.exe'));
   const pad = path.join(ROOT, 'windows-helper', 'bin', 'twindesk-pad.exe');
   if (fs.existsSync(pad)) copy(pad, path.join(STAGE, 'windows-helper', 'bin', 'twindesk-pad.exe'));
   else console.log('note: no windows-helper/bin/twindesk-pad.exe — no Real gamepad there (build the helper with Visual Studio’s C++ tools)');
@@ -158,7 +169,7 @@ async function main() {
   if (!fs.existsSync(path.join(WIN, 'vendor', 'scrcpy-server'))) {
     copy(path.join(ROOT, 'mac', 'vendor', 'scrcpy-server'), path.join(STAGE, 'windows', 'vendor', 'scrcpy-server'));
   }
-  // Mirroring › Skip adbd: the relay on the phone beside it (native/adb-relay).
+  // Mirroring › Skip adbd: the relay on the phone beside it (core/adb-relay).
   copy(path.join(ROOT, 'mac', 'vendor', 'twindesk-callsound.jar'), path.join(STAGE, 'windows', 'vendor', 'twindesk-callsound.jar')); // a call's sound (shared/callsound.js)
   if (!fs.existsSync(path.join(WIN, 'vendor', 'twindesk-relay.jar'))) {
     copy(path.join(ROOT, 'mac', 'vendor', 'twindesk-relay.jar'), path.join(STAGE, 'windows', 'vendor', 'twindesk-relay.jar'));
@@ -175,8 +186,10 @@ async function main() {
     license: pkg.license, author: 'Palash Goswami', main: 'windows/main.js', dependencies: pkg.dependencies,
   }, null, 2));
 
-  if (PORTABLE) require('./portable-launcher').install(); // never deletes a running TwinDesk's files
+  if (PORTABLE && !NATIVE) require('./portable-launcher').install(); // never deletes a running Ecosystem's files
   for (const p of ['windows/app.html', 'windows/mesh/app.html']) require('../../tools/join-scripts').join(STAGE, p); // a window reads a few files, not a hundred
+  if (NATIVE) return packNative();
+  if (RELEASE) return packRelease();
   const packed = await require('../../tools/make-apppack').make(STAGE);
   console.log(`app.pack: ${packed.count} modules`); // a start reads one file, not hundreds (shared/apppack.js)
 
@@ -225,7 +238,7 @@ async function newerAppxTools() {
 async function packStore(arch) {
   await newerAppxTools();
   if (FULL_KVM) throw new Error('No Store package for the Full KVM build');
-  const name = 'TwinDesk-Store-' + pkg.version + '-' + arch + '.msix';
+  const name = 'Ecosystem-Store-' + pkg.version + '-' + arch + '.msix';
   console.log('Packaging the Store MSIX for ' + arch + '…');
   await builder.build({
     targets: builder.Platform.WINDOWS.createTarget('appx', builder.Arch[arch]),
@@ -242,8 +255,8 @@ async function packStore(arch) {
       win: { icon: path.join(__dirname, 'icon.ico'), executableName: 'Ecosystem' },
       appx: {
         ...STORE_ID,
-        applicationId: 'TwinDesk', // windows/storepkg.js AUMID
-        displayName: 'TwinDesk',
+        applicationId: 'Ecosystem', // windows/storepkg.js AUMID
+        displayName: 'Ecosystem',
         backgroundColor: 'transparent',
         languages: ['en-US', 'pt-BR', 'ru-RU', 'tr-TR', 'zh-CN'],
         customManifestPath: path.join(__dirname, 'store-manifest.xml'),
@@ -254,18 +267,20 @@ async function packStore(arch) {
   console.log('Done: ' + path.join(WIN, 'dist', name));
 }
 
-async function pack(arch) {
-  const name = (FULL_KVM ? 'TwinDesk-FullKVM-Setup-' : 'TwinDesk-Setup-') + pkg.version + (arch === 'x64' ? '' : '-' + arch) + '.exe';
+async function pack(arch, prepackaged) {
+  const name = (FULL_KVM ? 'Ecosystem-FullKVM-Setup-' : 'Ecosystem-Setup-') + VERSION + (arch === 'x64' ? '' : '-' + arch) + '.exe';
   console.log('Packaging ' + arch + '…');
   await builder.build({
     targets: builder.Platform.WINDOWS.createTarget('nsis', builder.Arch[arch]),
     projectDir: WIN,
+    ...(prepackaged ? { prepackaged } : {}),
     config: {
       appId: 'org.macshare.windows',
       productName: 'Ecosystem',
       copyright: 'Copyright (C) 2026 inukaasith',
-      electronVersion,
-      directories: { app: STAGE, output: path.join(WIN, 'dist') },
+      electronVersion: electronVersion || '44.0.0', // release: has none, electron-builder only asks
+      ...(prepackaged ? { extraMetadata: { version: VERSION } } : {}),
+      directories: { app: prepackaged ? path.join(prepackaged, 'resources', 'app') : STAGE, output: path.join(WIN, 'dist') },
       asar: false,
       npmRebuild: false,
       win: {
@@ -297,18 +312,75 @@ async function pack(arch) {
 
 // TwinDesk Portable: electron-builder's portable .exe, which unpacks the app each run (as the user:
 // Run as administrator gives it its full level, windows/portable.js).
-async function packPortable(arch) {
-  const name = 'Ecosystem-Portable-' + pkg.version + (arch === 'x64' ? '' : '-' + arch) + '.exe';
-  console.log('Packaging TwinDesk Portable for ' + arch + '…');
+// The folder electron-builder would have made, with our own programs: TwinDesk.exe, its engine, and resources\\app.
+function packRelease() {
+  const out = path.join(WIN, 'dist', 'release-unpacked'), app = path.join(out, 'resources', 'app'), native = path.join(ROOT, 'core');
+  fs.rmSync(out, { recursive: true, force: true });
+  fs.mkdirSync(path.dirname(app), { recursive: true });
+  fs.renameSync(STAGE, app);
+  // The engine is x64 on every PC and starts its own kind (iossignhost.cpp, iosusb.cpp); AirPlay's playfair is built into it.
+  for (const d of ['ios-signer', 'ios-control']) fs.rmSync(path.join(app, d, 'bin', 'arm64'), { recursive: true, force: true });
+  const fair = path.join(app, 'shared', 'airplay', 'playfair');
+  if (fs.existsSync(fair)) for (const f of fs.readdirSync(fair)) if (f !== 'LICENSE.md') fs.rmSync(path.join(fair, f), { recursive: true, force: true });
+  for (const f of ['package.json', path.join('windows', 'package.json')]) {
+    const m = JSON.parse(fs.readFileSync(path.join(app, f), 'utf8'));
+    fs.writeFileSync(path.join(app, f), JSON.stringify({ ...m, version: VERSION }, null, 2));
+  }
+  const unused = require('../../tools/leave-unused').leave(app); // the engine runs none of them
+  console.log(`${unused.gone.length} scripts of Node's left out, ${unused.left} stay`);
+  fs.writeFileSync(path.join(app, 'release'), VERSION); // the app's own name, ports and settings (core/engine/app.cpp)
+  copy(path.join(native, 'shell', 'page'), path.join(app, 'core', 'shell', 'page'));
+  copy(path.join(native, 'engine', 'page-state.json'), path.join(app, 'core', 'engine', 'page-state.json'));
+  for (const f of ['tdscreen.exe', 'tdsound.exe']) copy(path.join(native, 'screen', 'out', f), path.join(app, 'core', 'screen', 'out', f));
+  fs.copyFileSync(path.join(native, 'shell', 'out', 'twindesk-shell.exe'), path.join(out, 'Ecosystem.exe'));
+  fs.copyFileSync(path.join(native, 'engine', 'out', 'twindesk-engine.exe'), path.join(out, 'Ecosystem Engine.exe'));
+  if (FULL_KVM) copy(path.join(native, 'engine', 'out', 'twindesk-machine.exe'), path.join(app, 'windows', 'fullkvm', 'bin', 'twindesk-machine.exe'));
+  // Microsoft's own WebView2 installer, for a Windows 10 without it (installer.nsh): the pages open in it.
+  const web = path.join(WIN, 'dist', 'MicrosoftEdgeWebview2Setup.exe');
+  if (!fs.existsSync(web)) throw new Error('Needs ' + web + ' (https://go.microsoft.com/fwlink/p/?LinkId=2124703)');
+  fs.copyFileSync(web, path.join(app, 'windows', 'MicrosoftEdgeWebview2Setup.exe'));
+  return (async () => { for (const a of ARCHS) await (PORTABLE ? packPortable(a, out) : pack(a, out)); })();
+}
+
+function packNative() {
+  const out = path.join(WIN, 'dist', 'Ecosystem 4 Preview'), shell = path.join(ROOT, 'core', 'shell');
+  fs.rmSync(out, { recursive: true, force: true });
+  fs.mkdirSync(out, { recursive: true });
+  fs.renameSync(STAGE, path.join(out, 'app'));
+  for (const d of ['node', 'page']) copy(path.join(shell, d), path.join(out, 'app', 'core', 'shell', d));
+  fs.copyFileSync(path.join(shell, 'out', 'twindesk-shell.exe'), path.join(out, 'Ecosystem 4 Preview.exe'));
+  for (const f of ['tdscreen.exe', 'tdsound.exe']) copy(path.join(ROOT, 'core', 'screen', 'out', f), path.join(out, 'app', 'core', 'screen', 'out', f)); // shared/tdsend.js; the sound of the app without Node.js
+  copy(path.join(ROOT, 'core', 'screen', 'out', 'tdscreen.exe'), path.join(out, 'app', 'native', 'screen', 'out', 'tdscreen.exe')); // the old app's shared/tdsend.js looks there
+  const engine = path.join(ROOT, 'core', 'engine', 'out', 'engine.exe');
+  if (fs.existsSync(engine)) fs.copyFileSync(engine, path.join(out, 'Ecosystem 4 Engine.exe')); // the C++ engine by itself (core/engine/engine.cpp)
+  // The same app without Node.js, beside it: its own name, folder and ports (core/engine/app.cpp).
+  const own = path.join(ROOT, 'core', 'engine', 'out', 'twindesk-engine.exe');
+  if (fs.existsSync(own)) {
+    fs.copyFileSync(path.join(shell, 'out', 'twindesk-shell.exe'), path.join(out, 'Ecosystem 4 Test.exe'));
+    fs.copyFileSync(own, path.join(out, 'Ecosystem 4 Test Engine.exe'));
+    const login = path.join(ROOT, 'core', 'engine', 'out', 'twindesk-machine.exe'); // Full KVM's, at the login screen
+    if (FULL_KVM && fs.existsSync(login)) fs.copyFileSync(login, path.join(out, 'twindesk-machine.exe'));
+    copy(path.join(ROOT, 'core', 'engine', 'page-state.json'), path.join(out, 'app', 'core', 'engine', 'page-state.json'));
+  }
+  fs.copyFileSync(process.execPath, path.join(out, 'node.exe'));
+  fs.writeFileSync(path.join(out, 'app', 'preview.json'), JSON.stringify({ name: 'Ecosystem 4 Preview', settings: { app: { tcpPort: 47810, udpPort: 47811, menu: { on: false } } } }, null, 2));
+  console.log('Done: ' + out);
+}
+
+async function packPortable(arch, prepackaged) {
+  const name = 'Ecosystem-Portable-' + VERSION + (arch === 'x64' ? '' : '-' + arch) + '.exe';
+  console.log('Packaging Ecosystem Portable for ' + arch + '…');
   await builder.build({
     targets: builder.Platform.WINDOWS.createTarget('portable', builder.Arch[arch]),
     projectDir: WIN,
+    ...(prepackaged ? { prepackaged } : {}),
     config: {
       appId: 'org.macshare.windows',
       productName: 'Ecosystem',
       copyright: 'Copyright (C) 2026 inukaasith',
-      electronVersion,
-      directories: { app: STAGE, output: path.join(WIN, 'dist') },
+      electronVersion: electronVersion || '44.0.0',
+      ...(prepackaged ? { extraMetadata: { version: VERSION } } : {}),
+      directories: { app: prepackaged ? path.join(prepackaged, 'resources', 'app') : STAGE, output: path.join(WIN, 'dist') },
       asar: false,
       npmRebuild: false,
       win: { icon: path.join(__dirname, 'icon.ico'), executableName: 'Ecosystem', forceCodeSigning: Boolean(process.env.WIN_CSC_LINK) },

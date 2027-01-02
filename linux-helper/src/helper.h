@@ -71,6 +71,7 @@ int screens_get(int i, int *x, int *y, int *w, int *h);
 void portals_config(const char *list); // kvmConfig portalList
 void portals_return(const JObj *portal); // armReturn portal (NULL: none)
 int portals_returning(void);
+int screens_room(int x, int y, int room); // inside a monitor, and so far from all its edges
 int portals_any(void);
 void portals_key(int ev, int down);
 int portals_covers(int x, int y, int side);
@@ -116,7 +117,7 @@ void drop_shutdown(void);
 int drop_holding(void); // a file drag is being caught on the way back: no plain return meanwhile
 // capture.c, called by drop.c: the drag crossed (paths: a built JSON array) / the source let go /
 // a drag caught on the way back while driven
-void capture_drag_cross(const char *paths, int x, int y, int sx, int sy, int sw, int sh);
+void capture_drag_cross(const char *paths, int x, int y, int side, int sx, int sy, int sw, int sh);
 void capture_drag_dropped(void);
 void capture_drag_return(const char *paths, int x, int y, int side);
 void capture_watch_release(int on); // `released` at our next left button-up at home
@@ -226,6 +227,10 @@ void capture_forward(const char *k); // capture.c's forward, for crossing_watch
 void wl_forward(const char *k);      // wl.c's
 int capture_mouse(void);             // capturing the mouse (X11)
 int wl_mouse(void);
+
+// ---- padedge.c: a finger along the touchpad's edge, for plugins ----
+void padedge_set(const JObj *c, char *extra, size_t room);
+int padedge_taken(void); // goes up each time a touch was ours: those who read the pad too missed its end
 void capture_emergency(void);        // the backend's part of the emergency shortcut
 void wl_emergency(void);
 // stroke 0: the defaults (shake.c); the File Shelf's is firmer (capture.c).
@@ -240,7 +245,7 @@ void local_allow(int on); // kvmConfig takeBack
 void local_watch(int on);
 int local_note(double dx, double dy, int click); // 1: it took it back (the return watch stops)
 
-// ---- lane.c: the input lane in the helper (native/tdfast; only with -DTDFAST) ----
+// ---- lane.c: the input lane in the helper (core/tdfast; only with -DTDFAST) ----
 #ifdef TDFAST
 int lane_fd(void); // the main loop polls it: moves from the lane's thread
 void lane_drain(void (*inject)(double dx, double dy));

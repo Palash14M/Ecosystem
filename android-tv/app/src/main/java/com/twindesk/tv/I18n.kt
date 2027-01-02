@@ -92,7 +92,7 @@ object I18n {
 private val VAR = Regex("\\{(\\w+)\\}")
 
 fun tr(text: String, vararg vars: Pair<String, Any?>): String {
-    val s = I18n.text(text).replace("TwinDesk", "Ecosystem").replace("Ecosystem Microphone", "TwinDesk Microphone")
+    val s = I18n.text(text)
     if (vars.isEmpty()) return s
     return VAR.replace(s) { m -> vars.firstOrNull { it.first == m.groupValues[1] }?.second?.toString() ?: m.value }
 }

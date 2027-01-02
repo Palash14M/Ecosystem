@@ -1,9 +1,8 @@
 {
   "name": "macshare-mac",
-  "productName": "Ecosystem",
-  "author": "Palash Goswami",
-  "version": "3.6.6",
-  "description": "Ecosystem — the Mac side: pairing, secure link, screen sharing and shared mouse/keyboard with a Windows PC.",
+  "productName": "TwinDesk",
+  "version": "4.0.0",
+  "description": "TwinDesk — the Mac side: pairing, secure link, screen sharing and shared mouse/keyboard with a Windows PC.",
   "license": "GPL-3.0",
   "main": "main.js",
   "private": true,

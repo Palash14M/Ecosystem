@@ -30,6 +30,11 @@ internal fun lateResumeDue(now: Long, resumeUntil: Long, lateTried: Long, busy: 
 // none, or a computer that stays near and fails would be dialed without a break.
 internal fun lateResumeWindow(onNet: Boolean) = if (onNet) Proto.PHONE_GRACE_MS else 0L
 
+// How long after a failed try to return to a computer the next one is (Core.returnTick): twice as long each
+// time, to half a minute. Nobody looking (the screen off) and the phone on another network than the computer's:
+// to four minutes, or a phone away from home dialed it all day. A change of network starts over.
+internal fun returnWait(failures: Int, slow: Boolean) = if (failures <= 0) 0L else 1000L shl failures.coerceAtMost(if (slow) 8 else 5)
+
 abstract class Feature(val core: Core) {
     open fun onWelcome(host: Host) {}
     open fun onClosed() {}
@@ -86,6 +91,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
     @Volatile private var returnGeneration = 0
     @Volatile private var returnAfter = 0L
     private var returnFailures = 0
+    private var returnFailed = 0L // when, by elapsedRealtime
 
     val sync = PairSync(this)
     val clip = Clip(this)
@@ -119,6 +125,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
     val btPadMade: Boolean get() = btPadLazy.isInitialized()
     val updates = Updates(this)
     val net = Netlink(this)
+    val fast = FastWifi(this)
     val hub = Hub(this) // Calls, Messages and Photos on the computer: nothing runs until one is on
     val share = FolderShare(this) // shared folders with the computer, both ways
     val phoneDrive = PhoneDrive(this) // TwinDesk Drive and synced folders with the computers (off until turned on)
@@ -137,6 +144,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
     val appList = AppList(this) // the phone's apps, for the pages that pick some (Notifications, Banking apps)
     val bank = BankGuard(this) // a banking app opened: debugging off, and TwinDesk exits (General › Banking apps)
     val pcApps = PcApps(this) // the computer's apps here, each window in its own window (the Apps page)
+    val term = Term(this) // the computer's terminal here: the Terminal page
     val pcMedia = PcMedia(this) // what plays on the computer: the Media page and a media notification here
     val debugLog = DebugLog(this) // this app's own log, kept in files, for the computers' Debug (shared/phone-debug.js)
     val pcPerf = PcPerf(this) // the PC performance widget's numbers (Widgets.kt)
@@ -149,8 +157,8 @@ class Core private constructor(val ctx: Context) : Link.Events {
     // General › Modules (Modules.kt): the modules off when this process started; a page off isn't
     // shown and its features hear nothing from the computer.
     val modulesAtStart: Set<String> = Modules.off(store)
-    fun moduleOn(id: String) = id != "deck" && (id in Modules.FIXED || id !in modulesAtStart)
-    private val features: List<Feature> = listOf(pluginPages, net, sync, clip, notifs, files, fclip, info, apps, wake, adb, pointer, flickIn, input, drive, pcApps, screen, macSound, shortcuts, kvm, remote, hub, share, phoneDrive, sound, mirror, shots, nowPlaying, rezume, dev, mesh, pcMedia, deck, tether, phoneNet, drop, unlock, phoneKey, debugLog, pcPerf, wakePc)
+    fun moduleOn(id: String) = id in Modules.FIXED || id !in modulesAtStart
+    private val features: List<Feature> = listOf(pluginPages, net, fast, sync, clip, notifs, files, fclip, info, apps, wake, adb, pointer, flickIn, input, drive, pcApps, screen, macSound, shortcuts, kvm, remote, hub, share, phoneDrive, sound, mirror, shots, nowPlaying, rezume, dev, mesh, pcMedia, term, deck, tether, phoneNet, drop, unlock, phoneKey, debugLog, pcPerf, wakePc)
         .filter { f ->
             when (f) {
                 clip, fclip -> moduleOn("clipboard")
@@ -161,6 +169,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
                 pcMedia, nowPlaying -> moduleOn("media")
                 sound, macSound -> moduleOn("sound")
                 hub -> listOf("calls", "messages", "photos", "fileaccess").any(::moduleOn)
+                term -> moduleOn("terminal")
                 deck -> moduleOn("deck")
                 pcApps -> moduleOn("apps")
                 pluginPages -> moduleOn("plugins")
@@ -200,6 +209,12 @@ class Core private constructor(val ctx: Context) : Link.Events {
                 MainActivity.shown
         }
         nearSlot.start()
+        // Another network (home again): a return that had slowed down starts over. Android tells, nothing asks.
+        runCatching {
+            ctx.getSystemService(android.net.ConnectivityManager::class.java).registerDefaultNetworkCallback(object : android.net.ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(n: android.net.Network) { bg.execute { runCatching { if (returnHost() != null) returnNow() } } }
+            })
+        }
         // The screen came on or the phone was unlocked: look at the session now (a dead one is found
         // within seconds instead of at the next quiet ping).
         runCatching {
@@ -237,7 +252,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
         bank.opened() // Banking apps: Restore when TwinDesk opens
         phoneDrive.opened()
         link.wake()
-        if (returnHost() != null) { returnAfter = 0L; returnTick(); return }
+        if (returnHost() != null) { returnNow(); return }
         val h = resumeLater ?: return
         resumeLater = null
         if (link.connected || link.state == "connecting" || link.pair != null || peer.connected) return
@@ -251,8 +266,9 @@ class Core private constructor(val ctx: Context) : Link.Events {
     fun near() {
         if (bank.pending) return // a banking app is open: connecting would turn debugging back on under it
         link.wake()
-        if (returnHost() != null) { returnAfter = 0L; returnTick() }
+        if (returnHost() != null) returnNow()
     }
+    @Synchronized private fun returnNow() { returnAfter = 0L; returnFailures = 0; returnTick() }
     private fun inBackground() = !reconnectBg && !MainActivity.shown
 
     // Every 2 s: Bluetooth scans while it may be needed (not connected, or connected through it),
@@ -614,6 +630,10 @@ class Core private constructor(val ctx: Context) : Link.Events {
                 screen.onOffer(m, route)
                 return@post
             }
+            if (t == "tds.offer") {
+                screen.onTdsOffer(m, route)
+                return@post
+            }
             if (t == "near.lock") { nearSlot.lock(m.optBoolean("on"))?.onMessage(t, m); return@post }
             if (nearSlot.asks { it.refuses(t, m) || it.onMessage(t, m) }) return@post // away from the computer (Near.kt)
             for (f in features) {
@@ -622,6 +642,14 @@ class Core private constructor(val ctx: Context) : Link.Events {
                 } catch (e: Exception) { Log.e("TwinDesk", "message $t", e); true }
                 if (mine) return@post
             }
+        }
+    }
+
+    // phone.in on the mirror's TdStream: as in the session, which has it too.
+    fun onPhoneIn(m: JSONObject) {
+        if (m.optString("t") != Proto.T.PHONE_IN) return
+        main.post {
+            if (link.connected && !nearSlot.asks { it.refuses(Proto.T.PHONE_IN, m) }) runCatching { input.early(m) }.onFailure { Log.e("TwinDesk", "phone.in", it) }
         }
     }
 
@@ -639,8 +667,8 @@ class Core private constructor(val ctx: Context) : Link.Events {
         if (returnHost()?.id == host.id) {
             if (link.state == "failed" || code in setOf("local", "reclaim", "bad_message", Proto.E.VERSION_MISMATCH, Proto.E.RELEASED, Proto.E.REPLACED, Proto.E.BAD_TOKEN)) stopReturn()
             else {
-                returnFailures = (returnFailures + 1).coerceAtMost(5)
-                returnAfter = System.currentTimeMillis() + (1000L shl returnFailures)
+                returnFailures = (returnFailures + 1).coerceAtMost(8)
+                returnFailed = android.os.SystemClock.elapsedRealtime()
             }
             return
         }
@@ -687,6 +715,9 @@ class Core private constructor(val ctx: Context) : Link.Events {
         val now = System.currentTimeMillis()
         if (now < returnAfter) return
         val seen = discovery.found[h.id]
+        val since = android.os.SystemClock.elapsedRealtime() - returnFailed
+        if (since < returnWait(returnFailures, slow = false)) return
+        if (since < returnWait(returnFailures, slow = true) && seen == null && ctx.getSystemService(android.os.PowerManager::class.java)?.isInteractive == false && Lan.reachable(listOf(h.address)).isEmpty()) return // on its own Wi-Fi never slower: with the screen off it may only not be heard
         if (seen != null && (seen.os !in RETURN_OS || !seen.rc)) return
         val gen = returnGeneration
         returnAfter = now + 5000L

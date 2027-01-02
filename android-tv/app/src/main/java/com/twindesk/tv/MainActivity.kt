@@ -390,7 +390,7 @@ class MainActivity : Activity() {
         fact(tr("Sound"), if (tv.store.sound) tr("On, {volume}%", "volume" to tv.store.volume) else tr("Off"))
         fact(tr("Cursor and keyboard"), if (InputService.running != null) tr("On") else tr("Off, switch on in Connection"))
         if (tv.phones.connected) fact(tr("Phone"), tr("{name}, trackpad", "name" to tv.phones.name))
-        fact(tr("Files"), tv.files.line.ifEmpty { "Downloads › Ecosystem" })
+        fact(tr("Files"), tv.files.line.ifEmpty { "Downloads › TwinDesk" })
     }
 
     private fun connection() {
@@ -601,7 +601,7 @@ class MainActivity : Activity() {
         val words = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding((20 * dp).toInt(), 0, 0, 0) }
         words.addView(TextView(this).apply { text = appName; textSize = 26f; setTextColor(0xFFFFFFFF.toInt()); typeface = Typeface.DEFAULT_BOLD })
         words.addView(TextView(this).apply { text = tr("All your computers and phones as one desk"); textSize = 16f; setTextColor(0xFFFFFFFF.toInt()) })
-        words.addView(TextView(this).apply { text = "by Palash Goswami"; textSize = 15f; setTextColor(0xFF6FA8FF.toInt()) })
+        words.addView(TextView(this).apply { text = "by inukaasith"; textSize = 15f; setTextColor(0xFF6FA8FF.toInt()) })
         words.addView(TextView(this).apply { text = tr("Version {version}", "version" to version); textSize = 16f; setTextColor(0xFFB0B0B8.toInt()) })
         r.addView(words)
         body.addView(r)
@@ -611,8 +611,9 @@ class MainActivity : Activity() {
         fact(tr("Model"), listOf(Build.MANUFACTURER.replaceFirstChar { it.uppercase() }, Build.MODEL).joinToString(" "))
         fact("Android", "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
         fact(tr("System WebView"), when { tv.webView == 0 -> tr("Unknown"); tv.webViewOk -> "${tv.webView}"; else -> tr("{version}, needs 72 or later", "version" to tv.webView) })
-        heading("Ecosystem")
+        heading("TwinDesk")
         fact(tr("License"), "GPL-3.0")
+        fact(tr("Source"), "github.com/InukaAsith/TwinDesk")
         text("Copyright © 2026 inukaasith", 15f)
     }
 
@@ -713,7 +714,7 @@ class MainActivity : Activity() {
             row(button("Disconnect ${ph.name}", "pdisc") { ph.disconnect() })
         }
         for ((pid, pname) in ph.paired().filter { it.first != ph.id || !ph.connected }) row(button("Forget $pname", "pf:$pid") { ph.forget(pid) })
-        text("On a phone, open Ecosystem, then Connection › Connect with Android, and pick this TV.", 15f)
+        text("On a phone, open TwinDesk, then Connection › Connect with Android, and pick this TV.", 15f)
     }
 
     private fun osName(os: String) = when (os) { "mac" -> "Mac"; "linux" -> "Linux"; else -> "PC" }

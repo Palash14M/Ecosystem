@@ -14,6 +14,7 @@ struct SettingsView: View {
     @State private var name = Store.shared.deviceName
     @State private var part = "" // the open section; "": the list
     @State private var notifs: UNAuthorizationStatus = .notDetermined
+    @AppStorage("appearance") private var appearance = Appearance.system.rawValue
 
     var body: some View {
         PageScroll(title: sections.first { $0.id == part }?.title ?? tr("General")) {
@@ -51,6 +52,7 @@ struct SettingsView: View {
          Part(id: "connections", title: tr("Connections"), detail: tr("Background, network and Bluetooth"), symbol: "link", color: .blue),
          Part(id: "sync", title: tr("Sync"), detail: tr("What goes to and from the computer"), symbol: "arrow.triangle.2.circlepath", color: .teal),
          Part(id: "permissions", title: tr("Permissions"), detail: tr("What TwinDesk may use on this {device}", ["device": Device.word]), symbol: "checkmark.shield.fill", color: .green),
+         Part(id: "appearance", title: tr("Appearance"), detail: tr("Theme, accent colour and app icon"), symbol: "paintbrush.fill", color: .indigo),
          Part(id: "language", title: tr("Language"), detail: tr("The language TwinDesk uses"), symbol: "globe", color: .mint)]
     }
 
@@ -138,6 +140,7 @@ struct SettingsView: View {
         case "connections": connectionsPart
         case "sync": syncPart
         case "permissions": permissionsPart
+        case "appearance": appearancePart
         case "language": languagePart
         default: namePart
         }
@@ -184,6 +187,23 @@ struct SettingsView: View {
             .secondaryButton().frame(maxWidth: .infinity, alignment: .leading)
         Text(tr("Apps can’t check Local Network access. If no computer appears, check Settings › TwinDesk › Local Network. Set Paste from Other Apps to Allow so iOS doesn’t ask each time the clipboard is sent."))
             .font(.caption).foregroundStyle(.secondary)
+    }
+
+    @ViewBuilder private var appearancePart: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Picker(tr("Appearance"), selection: $appearance) {
+                ForEach(Appearance.allCases) { a in Text(a.title).tag(a.rawValue) }
+            }
+            .pickerStyle(.segmented)
+            Text(tr("Automatic follows this {device}’s light or dark setting", ["device": Device.word])).font(.caption).foregroundStyle(.secondary)
+            Divider()
+            Text(tr("Accent colour")).font(.subheadline.weight(.semibold))
+            AccentPicker()
+            Text(tr("Used for buttons, switches and the background")).font(.caption).foregroundStyle(.secondary)
+        }
+        .glassCard()
+
+        AppIconPicker()
     }
 
     @ViewBuilder private var languagePart: some View {

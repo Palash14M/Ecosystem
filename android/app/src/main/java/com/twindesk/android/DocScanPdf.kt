@@ -153,7 +153,7 @@ object DocScanPdf {
 
     // Documents/TwinDesk/TwinDesk_Scan_YYYYMMDD_HHmmss.pdf. A cache file if the store refuses the insert.
     fun save(ctx: Context, pages: List<ScanPage>): Uri {
-        val name = "TwinDesk_Scan_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + ".pdf"
+        val name = "Ecosystem_Scan_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + ".pdf"
         val resolver = ctx.contentResolver
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, name)
